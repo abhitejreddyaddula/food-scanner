@@ -279,6 +279,12 @@
   .pcard .pname { font-weight: 700; font-size: 0.88em; margin-top: 8px; line-height: 1.25;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .pcard .pbrand { color: var(--muted); font-size: 0.76em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pcard .pdelta { color: var(--excellent); font-size: 0.74em; font-weight: 700; margin-top: 2px; }
+  .section-sub { margin: -4px 4px 10px; }
+  #greenPicks, #foryou { scroll-margin-top: 76px; }
+  .chiprow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chiprow .chip { margin: 0; }
+  button.chip.good { cursor: pointer; }
   .badge {
     position: absolute; top: 16px; right: 16px; min-width: 34px; height: 34px; border-radius: 12px; color: #fff;
     display: grid; place-items: center; font-weight: 800; font-size: 0.85em; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
@@ -1617,6 +1623,7 @@ function pcardHTML(x) {
     ${scoreBadge(x.score)}
     <div class="pname">${esc(x.name ?? productName(x))}</div>
     <div class="pbrand">${esc(x.brand ?? brandLine(x))}</div>
+    ${x.delta > 0 ? `<div class="pdelta">▲ ${x.delta} points better</div>` : ""}
   </a>`;
 }
 
@@ -1812,6 +1819,8 @@ async function showProduct(code, token) {
   animateRings(body);
   const jump = body.querySelector("[data-jump]");
   if (jump) jump.onclick = () => $("#foryou").scrollIntoView({ behavior: "smooth", block: "start" });
+  const jumpGreen = body.querySelector("[data-jump-green]");
+  if (jumpGreen) jumpGreen.onclick = () => $("#greenPicks").scrollIntoView({ behavior: "smooth", block: "start" });
   if (s) loadAlternatives(p, s, token);
 }
 
@@ -1848,9 +1857,19 @@ function productHTML(p, s) {
   const tone = r ? r.color : "var(--muted)";
   const pi = personalItems(p);
   const warns = pi.items.filter((x) => x.level === "warn").length;
-  let summary = "";
-  if (warns) summary = `<button class="chip warn" data-jump>⚠️ ${warns} heads-up${warns > 1 ? "s" : ""} for you</button>`;
-  else if (pi.items.some((x) => x.level === "good")) summary = `<span class="chip good">✓ Fits your profile</span>`;
+  const chips = [];
+  if (warns) chips.push(`<button class="chip warn" data-jump>⚠️ ${warns} heads-up${warns > 1 ? "s" : ""} for you</button>`);
+  else if (pi.items.some((x) => x.level === "good")) chips.push(`<span class="chip good">✓ Fits your profile</span>`);
+  if (s && s.total < 50) chips.push(`<button class="chip good" data-jump-green>🌿 See green picks</button>`);
+  const summary = chips.length ? `<div class="chiprow">${chips.join("")}</div>` : "";
+  // Green picks go right under the pointers when this product scores poorly, otherwise at the end.
+  const green = s ? `<section class="section" id="greenPicks">
+    <div class="section-head"><h2 id="greenTitle">🌿 Green picks</h2>
+      <select class="mini" id="countrySel" aria-label="Country">${COUNTRIES.map(([v, l]) =>
+        `<option value="${v}"${v === readLS(LS_COUNTRY, "") ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+    <p class="muted small section-sub" id="greenSub"></p>
+    <div class="hscroll" id="altBody"></div>
+  </section>` : "";
 
   return `
   <section class="card phero" style="--tone:${tone}">
@@ -1867,16 +1886,12 @@ function productHTML(p, s) {
           <div class="muted small">Health score out of 100</div>${summary}</div></div>`
       : `<div class="notice" style="margin-top:16px">Not enough nutrition data to score this product.
           You can help by adding it on <a class="link" href="${OFF}/product/${esc(p.code)}" target="_blank" rel="noopener">Open Food Facts</a>.</div>
-          ${summary ? `<div style="margin-top:10px">${summary}</div>` : ""}`}
+          ${summary}`}
   </section>
   ${personalHTML(p, pi)}
+  ${s && s.total < 50 ? green : ""}
   ${s ? breakdownHTML(s) + nutritionHTML(s) + additivesHTML(s) : ""}
-  ${s ? `<section class="section">
-    <div class="section-head"><h2>Better alternatives</h2>
-      <select class="mini" id="countrySel" aria-label="Country">${COUNTRIES.map(([v, l]) =>
-        `<option value="${v}"${v === readLS(LS_COUNTRY, "") ? " selected" : ""}>${l}</option>`).join("")}</select></div>
-    <div class="hscroll" id="altBody"></div>
-  </section>` : ""}
+  ${s && s.total >= 50 ? green : ""}
   <p class="muted small center" style="margin:10px 0">
     <a class="link" href="${OFF}/product/${esc(p.code)}" target="_blank" rel="noopener">View or correct this product on Open Food Facts</a>
   </p>`;
@@ -1955,8 +1970,27 @@ function additivesHTML(s) {
     }).join("")}</ul></section>`;
 }
 
+function categoryLabel(tag) {
+  const words = tag.replace(/^[a-z]{2}:/, "").replace(/-/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+// False when a product lists an allergen the user avoids or clashes with their diet.
+function fitsProfile(p, profile) {
+  if (!profile) return true;
+  const allergens = p.allergens_tags || [];
+  if (AVOIDS.some((a) => profile.avoid.includes(a.key) && a.tags.some((t) => allergens.includes(t)))) return false;
+  const an = p.ingredients_analysis_tags || [];
+  if (profile.diet === "vegan" && an.includes("en:non-vegan")) return false;
+  if (profile.diet === "vegetarian" && an.includes("en:non-vegetarian")) return false;
+  return true;
+}
+
+const GREEN_MIN = 50;
+
 async function loadAlternatives(p, s, token) {
   const altBody = $("#altBody");
+  const sub = $("#greenSub");
   const country = readLS(LS_COUNTRY, "");
   $("#countrySel").onchange = (e) => {
     writeLS(LS_COUNTRY, e.target.value);
@@ -1964,35 +1998,52 @@ async function loadAlternatives(p, s, token) {
   };
   const cats = p.categories_hierarchy?.length ? p.categories_hierarchy : (p.categories_tags || []);
   if (!cats.length) {
+    sub.textContent = "";
     altBody.innerHTML = `<p class="muted small">This product has no category, so there's nothing to compare it with.</p>`;
     return;
   }
+  sub.textContent = "Finding the healthiest products in the same category…";
   altBody.innerHTML = Array.from({ length: 3 }, () =>
     `<div class="pcard"><div class="pimg skel"></div><div class="skel" style="height:12px;margin-top:10px"></div></div>`).join("");
 
   // Try the most specific category first, then one level up if it's too narrow.
+  const profile = getProfile();
   const tries = cats.slice(-2).reverse();
   const found = new Map();
+  let usedTag = tries[0];
+  const hidden = new Set();
   try {
     for (const tag of tries) {
       const products = await searchCategory(tag, country);
       if (token !== renderToken || country !== readLS(LS_COUNTRY, "")) return;
+      if (!found.size) usedTag = tag;
       for (const alt of products) {
         if (!alt.code || alt.code === p.code || found.has(alt.code)) continue;
         const as = scoreProduct(alt);
-        if (as && as.total > s.total && as.total >= 50) found.set(alt.code, { ...alt, score: as.total });
+        if (!as || as.total < GREEN_MIN) continue;
+        if (!fitsProfile(alt, profile)) { hidden.add(alt.code); continue; }
+        found.set(alt.code, { ...alt, score: as.total, delta: as.total - s.total });
       }
-      if (found.size >= 3) break;
+      if (found.size >= 6) break;
     }
   } catch (e) {
     if (token !== renderToken) return;
-    altBody.innerHTML = `<p class="muted small">Couldn't load alternatives: ${esc(e.message)}.</p>`;
+    sub.textContent = "";
+    altBody.innerHTML = `<p class="muted small">Couldn't load green picks: ${esc(e.message)}.</p>`;
     return;
   }
-  const best = [...found.values()].sort((a, b) => b.score - a.score).slice(0, 8);
+  const best = [...found.values()].sort((a, b) => b.score - a.score).slice(0, 10);
+  $("#greenTitle").textContent = `🌿 Green picks in ${categoryLabel(usedTag)}`;
+  const notes = [s.total < GREEN_MIN
+    ? `Healthier choices than this one, all scoring ${GREEN_MIN} or more.`
+    : `Other good choices in the same category, all scoring ${GREEN_MIN} or more.`];
+  if (hidden.size) notes.push(`${hidden.size} hidden because ${hidden.size > 1 ? "they don't" : "it doesn't"} fit your profile.`);
+  sub.textContent = notes.join(" ");
   altBody.innerHTML = best.length
     ? best.map(pcardHTML).join("")
-    : `<p class="muted small">${s.total >= 75 ? "This is already one of the best in its category. 🏆" : "No better-scoring products found in this category."}</p>`;
+    : `<p class="muted small">${s.total >= 75
+        ? "This is already one of the best in its category. 🏆"
+        : "No green-zone products found in this category yet."}</p>`;
 }
 
 /* ============ Onboarding ============ */
