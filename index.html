@@ -1,0 +1,2191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#12a150">
+<title>Food Scanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f3f6f2;
+    --surface: #ffffff;
+    --surface-2: #edf2ec;
+    --ink: #0f1a14;
+    --muted: #66736b;
+    --line: #e2e8e1;
+    --brand: #12a150;
+    --brand-ink: #ffffff;
+    --grad: linear-gradient(135deg, #0f9a4c 0%, #23b98a 55%, #8fdc5a 100%);
+    --excellent: #12a150;
+    --good: #7ac142;
+    --poor: #f08c2b;
+    --bad: #e5484d;
+    --info: #3b82f6;
+    --risk0: #12a150;
+    --risk1: #e3b505;
+    --risk2: #f08c2b;
+    --risk3: #e5484d;
+    --shadow: 0 1px 2px rgba(16, 24, 20, 0.04), 0 10px 30px rgba(16, 24, 20, 0.07);
+    --radius: 22px;
+    --tabbar-h: 72px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b100d;
+      --surface: #151c18;
+      --surface-2: #1d2721;
+      --ink: #e9f1eb;
+      --muted: #94a59b;
+      --line: #26312a;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+    padding-bottom: calc(var(--tabbar-h) + 28px + env(safe-area-inset-bottom));
+  }
+  body[data-view="welcome"] { padding-bottom: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  a { color: inherit; }
+  h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.2; }
+  .muted { color: var(--muted); }
+  .small { font-size: 0.85em; }
+  .center { text-align: center; }
+
+  /* ---------- Top bar & tab bar ---------- */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    backdrop-filter: saturate(1.6) blur(14px);
+    -webkit-backdrop-filter: saturate(1.6) blur(14px);
+    padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  }
+  .topbar .inner { max-width: 640px; margin: 0 auto; display: flex; align-items: center; gap: 10px; min-height: 40px; }
+  .topbar .title { flex: 1; font-weight: 800; font-size: 1.1em; }
+  .brandmark { display: inline-flex; align-items: center; gap: 8px; }
+  .brandmark .logo {
+    width: 30px; height: 30px; border-radius: 10px; background: var(--grad);
+    display: grid; place-items: center; font-size: 16px;
+  }
+  .icon-btn {
+    width: 40px; height: 40px; border-radius: 14px; border: none; background: var(--surface);
+    box-shadow: var(--shadow); display: grid; place-items: center; cursor: pointer; color: var(--ink);
+  }
+  .icon-btn svg { width: 20px; height: 20px; }
+  .avatar {
+    width: 40px; height: 40px; border-radius: 50%; background: var(--grad); color: #fff;
+    display: grid; place-items: center; font-weight: 800; text-decoration: none; flex-shrink: 0;
+  }
+  .avatar.xl { width: 84px; height: 84px; font-size: 2em; margin: 0 auto 10px; box-shadow: 0 10px 30px rgba(18, 161, 80, 0.35); }
+  body[data-view="welcome"] .topbar, body[data-view="welcome"] .tabbar { display: none; }
+
+  .tabbar {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    width: min(420px, calc(100% - 32px));
+    height: var(--tabbar-h);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--line);
+    border-radius: 26px;
+    box-shadow: var(--shadow);
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    z-index: 15;
+    padding: 0 18px;
+  }
+  .tab {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    text-decoration: none; color: var(--muted); font-size: 0.72em; font-weight: 600;
+  }
+  .tab svg { width: 24px; height: 24px; }
+  body[data-view="home"] .tab[data-tab="home"],
+  body[data-view="profile"] .tab[data-tab="profile"],
+  body[data-view="health"] .tab[data-tab="profile"] { color: var(--brand); }
+  .fab {
+    width: 64px; height: 64px; border-radius: 22px; border: none; cursor: pointer;
+    background: var(--grad); color: #fff; display: grid; place-items: center;
+    margin-top: -34px; box-shadow: 0 12px 28px rgba(18, 161, 80, 0.45);
+    transition: transform 0.15s ease;
+  }
+  .fab:active { transform: scale(0.94); }
+  .fab svg { width: 28px; height: 28px; }
+
+  main { max-width: 640px; margin: 0 auto; padding: 8px 16px 16px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ---------- Building blocks ---------- */
+  .card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow);
+    animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .card:nth-child(2) { animation-delay: 0.05s; }
+  .card:nth-child(3) { animation-delay: 0.1s; }
+  .card:nth-child(4) { animation-delay: 0.15s; }
+  .card:nth-child(n+5) { animation-delay: 0.2s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  .card h2, .section-head h2 { font-size: 1.05em; font-weight: 800; }
+  .card > h2 { margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .card h3 { font-size: 0.95em; margin: 14px 0 8px; }
+  .stack > * + * { margin-top: 10px; }
+  .section { margin: 22px 0 14px; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; margin: 0 4px 10px; gap: 8px; }
+  .link-btn { border: none; background: none; color: var(--brand); font-weight: 700; cursor: pointer; font-size: 0.9em; }
+  a.link, .card a.link { color: var(--brand); font-weight: 600; }
+
+  .btn {
+    border: none; background: var(--brand); color: var(--brand-ink);
+    padding: 12px 18px; border-radius: 14px; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    text-decoration: none; transition: transform 0.12s ease, opacity 0.2s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.4; cursor: default; transform: none; }
+  .btn.grad { background: var(--grad); box-shadow: 0 10px 24px rgba(18, 161, 80, 0.3); }
+  .btn.secondary { background: var(--surface-2); color: var(--ink); }
+  .btn.ghost { background: transparent; color: var(--muted); }
+  .btn.danger { background: color-mix(in srgb, var(--bad) 12%, var(--surface)); color: var(--bad); }
+  .btn.small { padding: 7px 12px; font-size: 0.85em; border-radius: 11px; }
+  .btn.big { width: 100%; padding: 16px; font-size: 1.05em; border-radius: 18px; }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px;
+    background: var(--surface-2); font-size: 0.85em; font-weight: 600; border: 1.5px solid transparent;
+    cursor: pointer; user-select: none; transition: all 0.15s ease; text-decoration: none;
+  }
+  .chip.on { background: color-mix(in srgb, var(--brand) 14%, var(--surface)); border-color: var(--brand); color: var(--brand); }
+  .chip.warn { background: color-mix(in srgb, var(--poor) 16%, var(--surface)); color: var(--poor); border: none; }
+  .chip.good { background: color-mix(in srgb, var(--excellent) 14%, var(--surface)); color: var(--excellent); border: none; cursor: default; }
+  .chipset { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips-scroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 4px 4px; }
+  .chips-scroll::-webkit-scrollbar { display: none; }
+  .chips-scroll .chip { flex-shrink: 0; cursor: default; }
+
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tile {
+    position: relative; text-align: left; border: 1.5px solid var(--line); background: var(--surface);
+    border-radius: 18px; padding: 14px 12px; cursor: pointer; transition: all 0.15s ease;
+  }
+  .tile .em { font-size: 1.6em; display: block; margin-bottom: 6px; }
+  .tile b { display: block; font-size: 0.95em; }
+  .tile small { color: var(--muted); font-size: 0.78em; line-height: 1.3; display: block; margin-top: 2px; }
+  .tile.on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 9%, var(--surface)); }
+  .tile.on::after {
+    content: "✓"; position: absolute; top: 10px; right: 10px; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--brand); color: #fff; display: grid; place-items: center; font-size: 0.75em; font-weight: 800;
+  }
+  .seg { display: flex; background: var(--surface-2); border-radius: 14px; padding: 4px; gap: 4px; }
+  .seg button {
+    flex: 1; border: none; background: transparent; padding: 9px 6px; border-radius: 11px;
+    font-weight: 600; font-size: 0.88em; cursor: pointer; color: var(--muted);
+  }
+  .seg button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+
+  .notice { padding: 14px; border-radius: 14px; background: var(--surface-2); color: var(--muted); font-size: 0.92em; }
+  .empty { text-align: center; padding: 28px 18px; }
+  .big-emoji { font-size: 2.6em; margin-bottom: 6px; }
+  .spinner {
+    width: 20px; height: 20px; border: 3px solid var(--line); border-top-color: var(--brand); border-radius: 50%;
+    animation: spin 0.8s linear infinite; display: inline-block; vertical-align: middle; margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .skel {
+    background: linear-gradient(90deg, var(--surface-2) 25%, color-mix(in srgb, var(--surface-2) 40%, var(--surface)) 50%, var(--surface-2) 75%);
+    background-size: 200% 100%; animation: shimmer 1.2s infinite; border-radius: 12px;
+  }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+
+  /* ---------- Home ---------- */
+  .hero-home {
+    position: relative; overflow: hidden; background: var(--grad); color: #fff;
+    border-radius: 30px; padding: 24px 20px 20px; margin: 6px 0 18px;
+    box-shadow: 0 18px 40px rgba(18, 161, 80, 0.3); animation: rise 0.5s both;
+  }
+  .hero-home::before, .hero-home::after {
+    content: ""; position: absolute; border-radius: 50%; background: rgba(255, 255, 255, 0.14); pointer-events: none;
+  }
+  .hero-home::before { width: 220px; height: 220px; right: -70px; top: -90px; animation: float 7s ease-in-out infinite; }
+  .hero-home::after { width: 140px; height: 140px; left: -50px; bottom: -60px; animation: float 9s ease-in-out infinite reverse; }
+  @keyframes float { 50% { transform: translate(-12px, 14px) scale(1.06); } }
+  .eyebrow { font-size: 0.85em; font-weight: 700; opacity: 0.9; letter-spacing: 0.01em; }
+  .hero-home h1 { font-size: 1.85em; font-weight: 800; margin: 6px 0 18px; position: relative; }
+  .scan-cta {
+    position: relative; width: 100%; border: none; cursor: pointer; background: #fff; color: #0f6b39;
+    border-radius: 20px; padding: 16px; font-weight: 800; font-size: 1.05em;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12); transition: transform 0.15s ease;
+  }
+  .scan-cta:active { transform: scale(0.98); }
+  .scan-cta svg { width: 24px; height: 24px; }
+  .scan-cta .pulse {
+    position: absolute; inset: 0; border-radius: 20px; border: 2px solid #fff; animation: pulse 2.2s ease-out infinite;
+  }
+  @keyframes pulse { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.08, 1.35); } }
+  .searchbar {
+    position: relative; display: flex; align-items: center; gap: 8px; margin-top: 12px;
+    background: rgba(255, 255, 255, 0.2); border-radius: 16px; padding: 4px 6px 4px 14px;
+  }
+  .searchbar svg { width: 18px; height: 18px; flex-shrink: 0; opacity: 0.9; }
+  .searchbar input { flex: 1; min-width: 0; border: none; background: transparent; padding: 10px 0; color: inherit; outline: none; }
+  .searchbar input::placeholder { color: rgba(255, 255, 255, 0.85); }
+  .searchbar button { border: none; background: #fff; color: #0f6b39; font-weight: 700; border-radius: 12px; padding: 8px 12px; cursor: pointer; }
+
+  .cta-card { display: flex; align-items: center; gap: 14px; text-decoration: none; }
+  .cta-card .em {
+    width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; font-size: 1.5em; flex-shrink: 0;
+    background: var(--surface-2);
+  }
+  .cta-card .txt { flex: 1; min-width: 0; }
+  .cta-card b { display: block; }
+  .cta-card .go { color: var(--muted); font-size: 1.3em; }
+  .cta-card.blood .em { background: color-mix(in srgb, var(--bad) 12%, var(--surface)); }
+
+  .hscroll {
+    display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+    padding: 4px 4px 12px; margin: 0 -4px;
+  }
+  .hscroll::-webkit-scrollbar { display: none; }
+  .hscroll > p { padding: 8px 4px; }
+  .pcard {
+    position: relative; flex: 0 0 148px; scroll-snap-align: start; background: var(--surface); border-radius: 20px;
+    padding: 10px; box-shadow: var(--shadow); text-decoration: none; animation: rise 0.45s both;
+  }
+  .pimg {
+    background: #fff; border-radius: 14px; display: grid; place-items: center; overflow: hidden; font-size: 2em;
+    aspect-ratio: 1; width: 100%;
+  }
+  .pimg img { width: 100%; height: 100%; object-fit: contain; }
+  .pcard .pname { font-weight: 700; font-size: 0.88em; margin-top: 8px; line-height: 1.25;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .pcard .pbrand { color: var(--muted); font-size: 0.76em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge {
+    position: absolute; top: 16px; right: 16px; min-width: 34px; height: 34px; border-radius: 12px; color: #fff;
+    display: grid; place-items: center; font-weight: 800; font-size: 0.85em; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  }
+  .badge.na { background: var(--muted); font-size: 0.7em; }
+
+  details.how summary { cursor: pointer; font-weight: 800; list-style: none; display: flex; justify-content: space-between; }
+  details.how summary::after { content: "+"; color: var(--muted); font-size: 1.2em; }
+  details.how[open] summary::after { content: "−"; }
+  .legend { list-style: none; margin: 12px 0 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .legend li { display: flex; align-items: center; gap: 8px; font-size: 0.9em; background: var(--surface-2); border-radius: 12px; padding: 8px 10px; }
+
+  /* ---------- Lists ---------- */
+  .rlist { list-style: none; }
+  .rlist li + li { border-top: 1px solid var(--line); }
+  .rlist a { display: flex; align-items: center; gap: 12px; padding: 10px 0; text-decoration: none; }
+  .rlist .pimg { width: 54px; flex-shrink: 0; font-size: 1.3em; }
+  .rlist .txt { flex: 1; min-width: 0; }
+  .rlist .name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rlist .badge { position: static; box-shadow: none; }
+
+  /* ---------- Product ---------- */
+  .phero {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 16%, var(--surface)) 0%, var(--surface) 70%);
+    padding-top: 20px;
+  }
+  .phero-top { display: flex; gap: 14px; align-items: center; }
+  .phero-top .pimg { width: 96px; flex-shrink: 0; box-shadow: var(--shadow); }
+  .phero h1 { font-size: 1.3em; font-weight: 800; }
+  .scorewrap { display: flex; align-items: center; gap: 18px; margin-top: 18px; }
+  .ring { position: relative; width: 112px; height: 112px; flex-shrink: 0; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 11; stroke-linecap: round; }
+  .ring .track { stroke: var(--line); }
+  .ring .arc { transition: stroke-dashoffset 1.1s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .ring .num { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; font-size: 2em; letter-spacing: -0.03em; }
+  .rating { font-weight: 800; font-size: 1.4em; }
+  .scorewrap .chip { margin-top: 8px; }
+
+  .insights { list-style: none; }
+  .insights li { display: flex; gap: 12px; padding: 11px 0; align-items: flex-start; }
+  .insights li + li { border-top: 1px solid var(--line); }
+  .ico {
+    width: 28px; height: 28px; border-radius: 10px; flex-shrink: 0; display: grid; place-items: center;
+    font-weight: 800; font-size: 0.85em; color: #fff;
+  }
+  .ico.warn { background: var(--poor); }
+  .ico.good { background: var(--excellent); }
+  .ico.info { background: var(--info); }
+  .foryou h2 .spark { font-size: 0.9em; }
+  .foryou .foot { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 0.82em; }
+
+  .meters { list-style: none; }
+  .meters li { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 7px 0; font-size: 0.95em; }
+  .bar { grid-column: 1 / -1; height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 99px; animation: fill 1s cubic-bezier(0.2, 0.8, 0.2, 1) both 0.2s; }
+  @keyframes fill { from { width: 0; } }
+
+  .ntiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ntile { background: var(--surface-2); border-radius: 16px; padding: 12px; }
+  .ntile .k { font-size: 0.8em; color: var(--muted); font-weight: 600; }
+  .ntile .v { font-size: 1.25em; font-weight: 800; margin: 2px 0 6px; letter-spacing: -0.02em; }
+  .ntile .bar { height: 6px; background: var(--line); }
+  .ntile .lv { font-size: 0.75em; font-weight: 700; margin-top: 6px; }
+
+  .alist { list-style: none; }
+  .alist li { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
+  .alist li + li { border-top: 1px solid var(--line); }
+  .alist .txt { flex: 1; min-width: 0; }
+  .alist .note { color: var(--muted); font-size: 0.82em; }
+  .risk { font-size: 0.75em; font-weight: 700; padding: 4px 9px; border-radius: 99px; white-space: nowrap; }
+  select.mini { padding: 6px 10px; border: none; border-radius: 10px; background: var(--surface-2); font-size: 0.85em; }
+
+  /* ---------- Onboarding ---------- */
+  .ob { max-width: 520px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column;
+    padding: calc(20px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom)); }
+  .ob-progress { display: flex; gap: 6px; margin-bottom: 26px; }
+  .ob-progress i { flex: 1; height: 5px; border-radius: 9px; background: var(--line); overflow: hidden; position: relative; }
+  .ob-progress i.on::after { content: ""; position: absolute; inset: 0; background: var(--grad); animation: fill 0.5s both; }
+  .ob-step { flex: 1; display: flex; flex-direction: column; animation: slidein 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  @keyframes slidein { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+  .ob-title { font-size: 1.9em; font-weight: 800; margin: 6px 0 10px; }
+  .ob-sub { color: var(--muted); margin-bottom: 18px; }
+  .ob-step .eyebrow { color: var(--brand); }
+  .ob-body { flex: 1; }
+  .ob-foot { display: flex; gap: 10px; margin-top: 22px; }
+  .ob-foot .btn.big { flex: 1; }
+  .ob-hero { display: grid; place-items: center; margin: 18px 0 22px; }
+  .blob {
+    width: 132px; height: 132px; border-radius: 42% 58% 55% 45% / 48% 42% 58% 52%; background: var(--grad);
+    display: grid; place-items: center; font-size: 3.6em; box-shadow: 0 20px 50px rgba(18, 161, 80, 0.4);
+    animation: morph 8s ease-in-out infinite, bob 4s ease-in-out infinite;
+  }
+  .blob.alt { background: linear-gradient(135deg, #f43f5e, #fb923c); box-shadow: 0 20px 50px rgba(244, 63, 94, 0.35); }
+  @keyframes morph { 50% { border-radius: 58% 42% 45% 55% / 52% 58% 42% 48%; } }
+  @keyframes bob { 50% { transform: translateY(-8px) rotate(4deg); } }
+  .ob-feats { list-style: none; margin: 8px 0 22px; }
+  .ob-feats li { display: flex; gap: 14px; align-items: flex-start; padding: 10px 0; }
+  .ob-feats li > span {
+    width: 44px; height: 44px; border-radius: 15px; background: var(--surface); box-shadow: var(--shadow);
+    display: grid; place-items: center; font-size: 1.3em; flex-shrink: 0;
+  }
+  .ob-feats p { color: var(--muted); font-size: 0.9em; }
+  .ob-mini { list-style: none; margin: 4px 0 18px; }
+  .ob-mini li { padding: 8px 12px; background: var(--surface); border-radius: 14px; margin-bottom: 8px; font-size: 0.92em; box-shadow: var(--shadow); }
+  .big-input {
+    width: 100%; font-size: 1.5em; font-weight: 700; padding: 16px 18px; border-radius: 18px;
+    border: 2px solid var(--line); background: var(--surface); outline: none; transition: border-color 0.2s;
+  }
+  .big-input:focus { border-color: var(--brand); }
+
+  /* ---------- Profile & health ---------- */
+  .profile-head { text-align: center; padding: 26px 18px 20px; }
+  .name-input {
+    border: none; background: transparent; text-align: center; font-size: 1.5em; font-weight: 800; width: 100%;
+    outline: none; border-radius: 12px; padding: 4px;
+  }
+  .name-input:focus { background: var(--surface-2); }
+  .hm-row { display: grid; grid-template-columns: 1fr 88px 112px; gap: 6px 8px; align-items: center; padding: 10px 0; }
+  .hm-row + .hm-row { border-top: 1px solid var(--line); }
+  .hm-row label { font-weight: 600; font-size: 0.92em; }
+  .hm-row input, .hm-row select, .hdate {
+    width: 100%; padding: 9px 10px; border: 1.5px solid var(--line); border-radius: 12px;
+    background: var(--surface-2); font-size: 0.95em; outline: none;
+  }
+  .hm-row input:focus { border-color: var(--brand); }
+  .hm-row .st { grid-column: 1 / -1; font-size: 0.8em; font-weight: 600; }
+  .hm-row.imported input { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--surface)); }
+  .check { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; cursor: pointer; }
+  .check input { margin-top: 3px; width: 20px; height: 20px; accent-color: var(--brand); flex-shrink: 0; }
+  .bullets { padding-left: 1.2em; }
+  .bullets li { margin-bottom: 8px; }
+
+  /* ---------- Scanner ---------- */
+  #scanner { position: fixed; inset: 0; background: #000; z-index: 30; }
+  #scanner[hidden] { display: none; }
+  #scanner video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .scan-ui { position: absolute; inset: 0; display: flex; flex-direction: column; color: #fff; }
+  .scan-top { padding: calc(14px + env(safe-area-inset-top)) 16px 0; display: flex; justify-content: flex-end; }
+  .scan-top .icon-btn { background: rgba(0, 0, 0, 0.45); color: #fff; box-shadow: none; }
+  .frame {
+    position: relative; margin: auto; width: min(78vw, 330px); height: 190px; border-radius: 26px;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+  }
+  .frame i { position: absolute; width: 38px; height: 38px; border: 4px solid #fff; }
+  .frame i:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 26px; }
+  .frame i:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 26px; }
+  .frame i:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 26px; }
+  .frame i:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 26px; }
+  .laser {
+    position: absolute; left: 18px; right: 18px; height: 3px; top: 50%; border-radius: 3px;
+    background: #4ade80; box-shadow: 0 0 16px 3px rgba(74, 222, 128, 0.7); animation: laser 2s ease-in-out infinite;
+  }
+  @keyframes laser { 0%, 100% { top: 18%; } 50% { top: 82%; } }
+  .scan-bottom { padding: 0 16px calc(24px + env(safe-area-inset-bottom)); text-align: center; }
+  .scan-bottom p { margin-bottom: 12px; font-weight: 600; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); }
+  .scan-bottom .searchbar { background: rgba(0, 0, 0, 0.5); max-width: 420px; margin: 0 auto; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(var(--tabbar-h) + 30px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 20px); background: var(--ink); color: var(--bg); padding: 10px 16px;
+    border-radius: 14px; font-weight: 600; font-size: 0.9em; opacity: 0; pointer-events: none;
+    transition: all 0.25s ease; z-index: 40; max-width: calc(100% - 32px); text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  footer { max-width: 640px; margin: 6px auto 0; padding: 0 20px; color: var(--muted); font-size: 0.78em; text-align: center; }
+  footer a { color: var(--brand); }
+  body[data-view="welcome"] footer { display: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body data-view="home">
+
+<header class="topbar">
+  <div class="inner">
+    <button class="icon-btn" id="backBtn" aria-label="Back" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <div class="title" id="topTitle"></div>
+    <a class="avatar" id="topAvatar" href="#/profile" aria-label="Your profile"></a>
+  </div>
+</header>
+
+<main>
+  <section class="view" id="view-welcome"><div id="welcomeBody"></div></section>
+  <section class="view" id="view-home"><div id="homeBody"></div></section>
+  <section class="view" id="view-search"><div id="searchBody"></div></section>
+  <section class="view" id="view-product"><div id="productBody"></div></section>
+  <section class="view" id="view-profile"><div id="profileBody"></div></section>
+  <section class="view" id="view-health"><div id="healthBody"></div></section>
+</main>
+
+<footer>
+  Product data from <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>
+  (Open Database License). Scores and pointers are general information, not medical or dietary advice.
+</footer>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="#/" class="tab" data-tab="home">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>
+    <span>Home</span>
+  </a>
+  <button class="fab" data-scan aria-label="Scan a barcode">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>
+  </button>
+  <a href="#/profile" class="tab" data-tab="profile">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+    <span>Profile</span>
+  </a>
+</nav>
+
+<div id="scanner" hidden>
+  <video id="scanVideo" playsinline muted autoplay></video>
+  <div class="scan-ui">
+    <div class="scan-top">
+      <button class="icon-btn" id="scanClose" aria-label="Close scanner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="frame"><i></i><i></i><i></i><i></i><span class="laser"></span></div>
+    <div class="scan-bottom">
+      <p id="scanMsg">Starting camera…</p>
+      <form class="searchbar" id="scanManual">
+        <input id="scanCode" inputmode="numeric" pattern="[0-9]*" placeholder="Or type the barcode" autocomplete="off" aria-label="Barcode">
+        <button type="submit">Go</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+
+/* ============ Config ============ */
+
+const OFF = "https://world.openfoodfacts.org";
+const FIELDS = [
+  "code", "product_name", "product_name_en", "generic_name", "brands", "quantity",
+  "image_front_small_url", "image_front_url", "nutriments", "additives_tags",
+  "labels_tags", "categories_tags", "categories_hierarchy", "nutriscore_grade",
+  "allergens_tags", "traces_tags", "ingredients_analysis_tags", "ingredients_n",
+].join(",");
+const ZXING_URL = "https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js";
+const ZXING_SRI = "sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB";
+const LS_HISTORY = "fs_history_v1";
+const LS_COUNTRY = "fs_country_v1";
+const HISTORY_MAX = 50;
+
+const COUNTRIES = [
+  ["", "Any country"],
+  ["en:united-states", "United States"],
+  ["en:canada", "Canada"],
+  ["en:united-kingdom", "United Kingdom"],
+  ["en:india", "India"],
+  ["en:france", "France"],
+  ["en:germany", "Germany"],
+  ["en:spain", "Spain"],
+  ["en:italy", "Italy"],
+  ["en:australia", "Australia"],
+];
+
+/* ============ Additive risk levels ============
+   0 = risk-free, 1 = limited, 2 = moderate, 3 = high.
+   A simplified summary of EFSA re-evaluations, IARC classifications and
+   published studies. Additives not listed here are shown as "not rated". */
+
+const AZO = "Azo dye; EU products must warn it may affect activity and attention in children";
+const SULPHITE = "Sulphites can trigger asthma and allergic reactions";
+const NITRITE = "Forms nitrosamines; linked to colorectal cancer in processed meat";
+const PHOSPHATE = "High phosphate intake is linked to heart and kidney problems";
+const CARAMEL = "May contain 4-MEI, a possible carcinogen";
+const ALUMINIUM = "Contains aluminium, which can build up in the body";
+const MICROBIOTA = "Emulsifier that disrupted gut bacteria in studies";
+
+const ADDITIVES = {
+  E100: ["Curcumin", 0], E101: ["Riboflavin", 0],
+  E102: ["Tartrazine", 2, AZO], E104: ["Quinoline yellow", 2, AZO], E110: ["Sunset yellow FCF", 2, AZO],
+  E120: ["Carmine", 1, "Can cause allergic reactions"], E122: ["Azorubine", 2, AZO],
+  E123: ["Amaranth", 3, "Banned as a food colour in the US"], E124: ["Ponceau 4R", 2, AZO],
+  E127: ["Erythrosine", 2, "Thyroid effects at high intake"], E129: ["Allura red AC", 2, AZO],
+  E131: ["Patent blue V", 1], E132: ["Indigotine", 1], E133: ["Brilliant blue FCF", 1],
+  E140: ["Chlorophylls", 0], E141: ["Copper chlorophyllins", 0],
+  E150A: ["Plain caramel", 0], E150B: ["Caustic sulphite caramel", 1],
+  E150C: ["Ammonia caramel", 2, CARAMEL], E150D: ["Sulphite ammonia caramel", 2, CARAMEL],
+  E151: ["Brilliant black BN", 2, AZO], E153: ["Vegetable carbon", 1], E155: ["Brown HT", 2, AZO],
+  E160A: ["Carotenes", 0], E160B: ["Annatto", 1, "Can cause allergic reactions"], E160C: ["Paprika extract", 0],
+  E162: ["Beetroot red", 0], E163: ["Anthocyanins", 0], E170: ["Calcium carbonate", 0],
+  E171: ["Titanium dioxide", 3, "EFSA no longer considers it safe (2021); banned as a food additive in the EU"],
+  E172: ["Iron oxides", 0], E173: ["Aluminium", 2, ALUMINIUM],
+  E200: ["Sorbic acid", 1], E202: ["Potassium sorbate", 1],
+  E210: ["Benzoic acid", 2, "Can form benzene with vitamin C"], E211: ["Sodium benzoate", 2, "Can form benzene with vitamin C"],
+  E212: ["Potassium benzoate", 2], E213: ["Calcium benzoate", 2],
+  E220: ["Sulphur dioxide", 2, SULPHITE], E221: ["Sodium sulphite", 2, SULPHITE], E222: ["Sodium bisulphite", 2, SULPHITE],
+  E223: ["Sodium metabisulphite", 2, SULPHITE], E224: ["Potassium metabisulphite", 2, SULPHITE],
+  E226: ["Calcium sulphite", 2, SULPHITE], E227: ["Calcium bisulphite", 2, SULPHITE], E228: ["Potassium bisulphite", 2, SULPHITE],
+  E234: ["Nisin", 0], E235: ["Natamycin", 1],
+  E249: ["Potassium nitrite", 3, NITRITE], E250: ["Sodium nitrite", 3, NITRITE],
+  E251: ["Sodium nitrate", 3, NITRITE], E252: ["Potassium nitrate", 3, NITRITE],
+  E260: ["Acetic acid", 0], E262: ["Sodium acetates", 0], E270: ["Lactic acid", 0],
+  E280: ["Propionic acid", 1], E281: ["Sodium propionate", 1], E282: ["Calcium propionate", 1],
+  E290: ["Carbon dioxide", 0], E296: ["Malic acid", 0], E297: ["Fumaric acid", 0],
+  E300: ["Ascorbic acid (vitamin C)", 0], E301: ["Sodium ascorbate", 0], E302: ["Calcium ascorbate", 0],
+  E304: ["Ascorbyl palmitate", 0], E306: ["Tocopherols (vitamin E)", 0], E307: ["Alpha-tocopherol", 0],
+  E308: ["Gamma-tocopherol", 0], E309: ["Delta-tocopherol", 0],
+  E310: ["Propyl gallate", 2, "Suspected endocrine disruptor"],
+  E319: ["TBHQ", 2, "Immune effects seen in animal studies"],
+  E320: ["BHA", 3, "Possible human carcinogen (IARC 2B); suspected endocrine disruptor"],
+  E321: ["BHT", 2, "Suspected endocrine disruptor"],
+  E322: ["Lecithins", 0], E325: ["Sodium lactate", 0], E326: ["Potassium lactate", 0], E327: ["Calcium lactate", 0],
+  E330: ["Citric acid", 0], E331: ["Sodium citrates", 0], E332: ["Potassium citrates", 0], E333: ["Calcium citrates", 0],
+  E334: ["Tartaric acid", 0], E335: ["Sodium tartrates", 0], E336: ["Potassium tartrates", 0],
+  E338: ["Phosphoric acid", 2, PHOSPHATE], E339: ["Sodium phosphates", 1, PHOSPHATE],
+  E340: ["Potassium phosphates", 1, PHOSPHATE], E341: ["Calcium phosphates", 1, PHOSPHATE],
+  E385: ["Calcium disodium EDTA", 1], E392: ["Rosemary extract", 0],
+  E400: ["Alginic acid", 0], E401: ["Sodium alginate", 0], E406: ["Agar", 0],
+  E407: ["Carrageenan", 2, "Linked to gut inflammation in animal studies"],
+  E407A: ["Processed eucheuma seaweed", 2, "Linked to gut inflammation in animal studies"],
+  E410: ["Locust bean gum", 0], E412: ["Guar gum", 0], E414: ["Gum arabic", 0], E415: ["Xanthan gum", 0],
+  E417: ["Tara gum", 0], E418: ["Gellan gum", 0],
+  E420: ["Sorbitol", 1, "Laxative in large amounts"], E421: ["Mannitol", 1, "Laxative in large amounts"],
+  E422: ["Glycerol", 0], E425: ["Konjac", 1],
+  E432: ["Polysorbate 20", 1], E433: ["Polysorbate 80", 2, MICROBIOTA], E435: ["Polysorbate 60", 1], E436: ["Polysorbate 65", 1],
+  E440: ["Pectins", 0],
+  E450: ["Diphosphates", 2, PHOSPHATE], E451: ["Triphosphates", 2, PHOSPHATE], E452: ["Polyphosphates", 2, PHOSPHATE],
+  E460: ["Cellulose", 0], E461: ["Methyl cellulose", 1], E464: ["Hydroxypropyl methyl cellulose", 1],
+  E466: ["Carboxymethyl cellulose", 2, MICROBIOTA],
+  E471: ["Mono- and diglycerides of fatty acids", 1, "Associated with heart disease risk in an observational study"],
+  E472A: ["Acetic acid esters of mono- and diglycerides", 1], E472B: ["Lactic acid esters of mono- and diglycerides", 1],
+  E472C: ["Citric acid esters of mono- and diglycerides", 1], E472E: ["DATEM", 1],
+  E473: ["Sucrose esters of fatty acids", 1], E475: ["Polyglycerol esters of fatty acids", 1],
+  E476: ["Polyglycerol polyricinoleate (PGPR)", 1], E477: ["Propylene glycol esters of fatty acids", 1],
+  E481: ["Sodium stearoyl lactylate", 1], E482: ["Calcium stearoyl lactylate", 1], E491: ["Sorbitan monostearate", 1],
+  E500: ["Sodium carbonates", 0], E501: ["Potassium carbonates", 0], E503: ["Ammonium carbonates", 0],
+  E504: ["Magnesium carbonates", 0], E507: ["Hydrochloric acid", 0], E508: ["Potassium chloride", 0],
+  E509: ["Calcium chloride", 0], E511: ["Magnesium chloride", 0], E516: ["Calcium sulphate", 0], E524: ["Sodium hydroxide", 0],
+  E541: ["Sodium aluminium phosphate", 2, ALUMINIUM],
+  E551: ["Silicon dioxide", 1, "May contain nanoparticles"], E552: ["Calcium silicate", 1], E553B: ["Talc", 1],
+  E554: ["Sodium aluminium silicate", 2, ALUMINIUM], E556: ["Calcium aluminium silicate", 2, ALUMINIUM],
+  E559: ["Aluminium silicate", 2, ALUMINIUM],
+  E570: ["Fatty acids", 0], E575: ["Glucono delta-lactone", 0],
+  E621: ["Monosodium glutamate (MSG)", 1], E627: ["Disodium guanylate", 1], E631: ["Disodium inosinate", 1],
+  E635: ["Disodium ribonucleotides", 1],
+  E901: ["Beeswax", 0], E903: ["Carnauba wax", 0], E904: ["Shellac", 0], E920: ["L-cysteine", 0],
+  E941: ["Nitrogen", 0], E942: ["Nitrous oxide", 0], E948: ["Oxygen", 0],
+  E950: ["Acesulfame K", 2, "Artificial sweetener; long-term effects debated"],
+  E951: ["Aspartame", 2, "Possible human carcinogen (IARC 2B, 2023)"],
+  E952: ["Cyclamates", 2, "Banned in the US"], E954: ["Saccharin", 1],
+  E955: ["Sucralose", 2, "Artificial sweetener; long-term effects debated"],
+  E960: ["Steviol glycosides", 0], E961: ["Neotame", 1], E962: ["Aspartame-acesulfame salt", 2],
+  E965: ["Maltitol", 1, "Laxative in large amounts"], E966: ["Lactitol", 1], E967: ["Xylitol", 1, "Laxative in large amounts"],
+  E968: ["Erythritol", 1, "Associated with cardiovascular events in a 2023 study"],
+  E1103: ["Invertase", 0], E1404: ["Oxidised starch", 0], E1412: ["Distarch phosphate", 0],
+  E1414: ["Acetylated distarch phosphate", 0], E1420: ["Acetylated starch", 0],
+  E1422: ["Acetylated distarch adipate", 0], E1442: ["Hydroxypropyl distarch phosphate", 0],
+  E1450: ["Starch sodium octenyl succinate", 0], E1505: ["Triethyl citrate", 1], E1520: ["Propylene glycol", 1],
+};
+
+const RISK_LABELS = ["Risk-free", "Limited risk", "Moderate risk", "High risk"];
+
+/* ============ Scoring ============ */
+
+const NS = {
+  food: {
+    energy: [335, 670, 1005, 1340, 1675, 2010, 2345, 2680, 3015, 3350],
+    sugars: [4.5, 9, 13.5, 18, 22.5, 27, 31, 36, 40, 45],
+  },
+  beverage: {
+    energy: [0, 30, 60, 90, 120, 150, 180, 210, 240, 270],
+    sugars: [0, 1.5, 3, 4.5, 6, 7.5, 9, 10.5, 12, 13.5],
+  },
+  satFat: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  sodium: [90, 180, 270, 360, 450, 540, 630, 720, 810, 900],
+  fiber: [0.9, 1.9, 2.8, 3.7, 4.7],
+  protein: [1.6, 3.2, 4.8, 6.4, 8.0],
+};
+
+function num(x) {
+  const n = typeof x === "string" ? parseFloat(x) : x;
+  return Number.isFinite(n) ? n : null;
+}
+
+function firstNum(obj, keys) {
+  for (const k of keys) {
+    const v = num(obj[k]);
+    if (v != null) return v;
+  }
+  return null;
+}
+
+function points(value, thresholds) {
+  let p = 0;
+  for (const t of thresholds) if (value > t) p++;
+  return p;
+}
+
+function productKind(p) {
+  const c = p.categories_tags || [];
+  const has = (t) => c.includes(t);
+  const flavoured = has("en:flavoured-waters") || has("en:flavored-waters");
+  if ((has("en:waters") || has("en:mineral-waters") || has("en:spring-waters")) && !flavoured) return "water";
+  if (has("en:beverages") && !c.some((t) => /milk|dair/.test(t))) return "beverage";
+  if (has("en:cheeses")) return "cheese";
+  return "food";
+}
+
+function readNutrients(p) {
+  const n = p.nutriments || {};
+  let energy = firstNum(n, ["energy-kj_100g", "energy_100g"]);
+  const kcalRaw = num(n["energy-kcal_100g"]);
+  if (energy == null && kcalRaw != null) energy = kcalRaw * 4.184;
+  let sodium = num(n["sodium_100g"]);
+  if (sodium == null) {
+    const salt = num(n["salt_100g"]);
+    if (salt != null) sodium = salt / 2.5;
+  }
+  return {
+    energy,
+    kcal: kcalRaw ?? (energy != null ? energy / 4.184 : null),
+    sugars: num(n["sugars_100g"]),
+    satFat: num(n["saturated-fat_100g"]),
+    sodiumMg: sodium == null ? null : sodium * 1000,
+    fiber: num(n["fiber_100g"]),
+    protein: num(n["proteins_100g"]),
+    fv: firstNum(n, [
+      "fruits-vegetables-nuts_100g",
+      "fruits-vegetables-legumes_100g",
+      "fruits-vegetables-nuts-estimate_100g",
+      "fruits-vegetables-nuts-estimate-from-ingredients_100g",
+      "fruits-vegetables-legumes-estimate-from-ingredients_100g",
+    ]),
+  };
+}
+
+// Map a Nutri-Score value onto 0–100 (higher is better), linearly inside each grade band.
+function bandScore(s, bands) {
+  for (const [lo, hi, top, bottom, grade] of bands) {
+    if (s <= hi) {
+      const c = Math.max(lo, s);
+      const t = hi === lo ? 0 : (c - lo) / (hi - lo);
+      return { value: Math.round(top - t * (top - bottom)), grade };
+    }
+  }
+  const last = bands[bands.length - 1];
+  return { value: last[3], grade: last[4] };
+}
+
+const FOOD_BANDS = [
+  [-15, -1, 100, 80, "a"], [0, 2, 79, 60, "b"], [3, 10, 59, 40, "c"], [11, 18, 39, 20, "d"], [19, 40, 19, 0, "e"],
+];
+const BEVERAGE_BANDS = [
+  [-15, 1, 79, 60, "b"], [2, 5, 59, 40, "c"], [6, 9, 39, 20, "d"], [10, 40, 19, 0, "e"],
+];
+const GRADE_FALLBACK = { a: 90, b: 70, c: 50, d: 30, e: 10 };
+
+function nutritionScore(p) {
+  const kind = productKind(p);
+  const nu = readNutrients(p);
+  if (kind === "water") return { value: 100, grade: "a", kind, nu, details: null, source: "water" };
+
+  const complete = nu.energy != null && nu.sugars != null && nu.satFat != null && nu.sodiumMg != null;
+  if (!complete) {
+    const g = (p.nutriscore_grade || "").toLowerCase();
+    if (GRADE_FALLBACK[g] != null) return { value: GRADE_FALLBACK[g], grade: g, kind, nu, details: null, source: "off" };
+    return null;
+  }
+
+  const bev = kind === "beverage";
+  const t = bev ? NS.beverage : NS.food;
+  const fv = nu.fv ?? 0;
+  const d = {
+    energy: points(nu.energy, t.energy),
+    sugars: points(nu.sugars, t.sugars),
+    satFat: points(nu.satFat, NS.satFat),
+    sodium: points(nu.sodiumMg, NS.sodium),
+    fiber: points(nu.fiber ?? 0, NS.fiber),
+    protein: points(nu.protein ?? 0, NS.protein),
+    fv: bev ? (fv > 80 ? 10 : fv > 60 ? 4 : fv > 40 ? 2 : 0) : (fv > 80 ? 5 : fv > 60 ? 2 : fv > 40 ? 1 : 0),
+  };
+  const negative = d.energy + d.sugars + d.satFat + d.sodium;
+  const fvMax = bev ? 10 : 5;
+  const countProtein = negative < 11 || d.fv >= fvMax || kind === "cheese";
+  const ns = negative - d.fiber - d.fv - (countProtein ? d.protein : 0);
+  const mapped = bandScore(ns, bev ? BEVERAGE_BANDS : FOOD_BANDS);
+  return { value: mapped.value, grade: mapped.grade, kind, nu, details: d, ns, source: "computed" };
+}
+
+function additiveInfo(tag) {
+  const key = tag.replace(/^[a-z]{2}:/, "").toUpperCase();
+  const code = key.replace(/[A-Z]+$/, (m) => m.toLowerCase());
+  const entry = ADDITIVES[key] || ADDITIVES[key.replace(/[A-Z]+$/, "")];
+  if (!entry) return { code, name: code, risk: null, note: "" };
+  return { code, name: entry[0], risk: entry[1], note: entry[2] || "" };
+}
+
+// Open Food Facts lists both "e322" and "e322i"; keep only the more specific one.
+function additiveTags(p) {
+  const tags = [...new Set(p.additives_tags || [])];
+  return tags.filter((t) => !tags.some((o) => o !== t && o.startsWith(t) && /^[a-z]+$/.test(o.slice(t.length))));
+}
+
+function isOrganic(p) {
+  return (p.labels_tags || []).some((t) => /organic|agriculture-biologique|^[a-z]{2}:bio$/.test(t));
+}
+
+function scoreProduct(p) {
+  const nutrition = nutritionScore(p);
+  if (!nutrition) return null;
+  const additives = additiveTags(p).map(additiveInfo)
+    .sort((a, b) => (b.risk ?? -1) - (a.risk ?? -1));
+  const count = (r) => additives.filter((a) => a.risk === r).length;
+  const high = count(3);
+  const additiveScore = high ? 0 : Math.max(0, 100 - 30 * count(2) - 10 * count(1));
+  const organic = isOrganic(p);
+  const raw = Math.round(0.6 * nutrition.value + 0.3 * additiveScore + 0.1 * (organic ? 100 : 0));
+  const capped = high > 0 && raw > 49;
+  return { total: capped ? 49 : raw, nutrition, additives, additiveScore, organic, capped };
+}
+
+function rating(score) {
+  if (score >= 75) return { label: "Excellent", color: "var(--excellent)" };
+  if (score >= 50) return { label: "Good", color: "var(--good)" };
+  if (score >= 25) return { label: "Poor", color: "var(--poor)" };
+  return { label: "Bad", color: "var(--bad)" };
+}
+
+/* ============ Helpers ============ */
+
+const $ = (s) => document.querySelector(s);
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function safeImg(url) {
+  return typeof url === "string" && /^https:\/\//.test(url) ? url : "";
+}
+
+function productName(p) {
+  return p.product_name || p.product_name_en || p.generic_name || "Unnamed product";
+}
+
+function brandLine(p) {
+  return [p.brands && p.brands.split(",")[0].trim(), p.quantity].filter(Boolean).join(" · ");
+}
+
+function fmt(v, unit, digits = 1) {
+  if (v == null) return "—";
+  return `${Number(v.toFixed(digits))} ${unit}`;
+}
+
+function readLS(key, fallback) {
+  try {
+    const v = localStorage.getItem(key);
+    return v == null ? fallback : JSON.parse(v);
+  } catch { return fallback; }
+}
+
+function writeLS(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage unavailable */ }
+}
+
+/* ============ Open Food Facts API ============ */
+
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`Open Food Facts returned ${r.status}`);
+  return r.json();
+}
+
+async function fetchProduct(code) {
+  const j = await getJSON(`${OFF}/api/v2/product/${encodeURIComponent(code)}.json?fields=${FIELDS}`);
+  return j && j.status === 1 && j.product ? { ...j.product, code: j.product.code || code } : null;
+}
+
+async function searchByName(q) {
+  const url = `${OFF}/cgi/search.pl?search_simple=1&json=1&page_size=24&search_terms=${encodeURIComponent(q)}&fields=${FIELDS}`;
+  const j = await getJSON(url);
+  return (j && j.products) || [];
+}
+
+async function searchCategory(tag, country) {
+  const params = new URLSearchParams({
+    categories_tags: tag,
+    page_size: "60",
+    sort_by: "popularity_key",
+    fields: FIELDS,
+  });
+  if (country) params.set("countries_tags", country);
+  const j = await getJSON(`${OFF}/api/v2/search?${params}`);
+  return (j && j.products) || [];
+}
+
+/* ============ History ============ */
+
+function getHistory() { return readLS(LS_HISTORY, []); }
+
+function addHistory(p, score) {
+  const h = getHistory().filter((x) => x.code !== p.code);
+  h.unshift({
+    code: p.code,
+    name: productName(p),
+    brand: brandLine(p),
+    img: safeImg(p.image_front_small_url),
+    score,
+  });
+  writeLS(LS_HISTORY, h.slice(0, HISTORY_MAX));
+}
+
+/* ============ Camera scanning ============ */
+
+let scanId = 0;
+let scanStop = null;
+
+function setScanMsg(t) { $("#scanMsg").textContent = t; }
+
+function cameraError(e) {
+  if (!window.isSecureContext) return "The camera only works over HTTPS. Type the barcode instead.";
+  if (e && e.name === "NotAllowedError") return "Camera permission was denied. Allow camera access in your browser settings, or type the barcode instead.";
+  if (e && (e.name === "NotFoundError" || e.name === "OverconstrainedError")) return "No camera found on this device. Type the barcode instead.";
+  return `Couldn't start the camera${e && e.message ? `: ${e.message}` : ""}. Type the barcode instead.`;
+}
+
+function loadScript(src, integrity, globalName) {
+  return new Promise((resolve, reject) => {
+    if (window[globalName]) return resolve();
+    const el = document.createElement("script");
+    el.src = src;
+    el.integrity = integrity;
+    el.crossOrigin = "anonymous";
+    el.onload = resolve;
+    el.onerror = () => reject(new Error(`couldn't load ${src.split("/").pop()}`));
+    document.head.appendChild(el);
+  });
+}
+
+async function openScanner() {
+  const id = ++scanId;
+  $("#scanner").hidden = false;
+  setScanMsg("Starting camera…");
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("camera not supported in this browser");
+    if ("BarcodeDetector" in window) {
+      const supported = await BarcodeDetector.getSupportedFormats();
+      const formats = ["ean_13", "ean_8", "upc_a", "upc_e"].filter((f) => supported.includes(f));
+      if (formats.length) return await scanNative(id, formats);
+    }
+    await scanZxing(id);
+  } catch (e) {
+    if (id === scanId) setScanMsg(cameraError(e));
+  }
+}
+
+async function scanNative(id, formats) {
+  const video = $("#scanVideo");
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+  const stop = () => { stream.getTracks().forEach((t) => t.stop()); video.srcObject = null; };
+  if (id !== scanId) return stop();
+  let active = true;
+  scanStop = () => { active = false; stop(); };
+  video.srcObject = stream;
+  await video.play();
+  setScanMsg("Point the camera at a barcode");
+  const detector = new BarcodeDetector({ formats });
+  const tick = async () => {
+    if (!active) return;
+    try {
+      const codes = await detector.detect(video);
+      if (active && codes.length) return onDetected(codes[0].rawValue);
+    } catch { /* frame not ready yet */ }
+    setTimeout(tick, 150);
+  };
+  tick();
+}
+
+async function scanZxing(id) {
+  setScanMsg("Loading barcode reader…");
+  await loadScript(ZXING_URL, ZXING_SRI, "ZXing");
+  if (id !== scanId) return;
+  const Z = window.ZXing;
+  const hints = new Map();
+  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
+  const reader = new Z.BrowserMultiFormatReader(hints);
+  scanStop = () => reader.reset();
+  setScanMsg("Starting camera…");
+  await reader.decodeFromConstraints(
+    { video: { facingMode: { ideal: "environment" } }, audio: false },
+    $("#scanVideo"),
+    (result) => { if (result && id === scanId) onDetected(result.getText()); },
+  );
+  if (id !== scanId) return reader.reset();
+  setScanMsg("Point the camera at a barcode");
+}
+
+function closeScanner() {
+  scanId++;
+  if (scanStop) scanStop();
+  scanStop = null;
+  $("#scanner").hidden = true;
+}
+
+function onDetected(code) {
+  closeScanner();
+  if (navigator.vibrate) navigator.vibrate(60);
+  location.hash = `#/p/${code}`;
+}
+
+/* ============ Personal health insights ============
+   Blood test results are kept only in this browser (localStorage) and never
+   sent anywhere. A PDF report is read on the device with pdf.js. */
+
+const LS_HEALTH = "fs_health_v1";
+const PDFJS_URL = "https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js";
+const PDFJS_SRI = "sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e";
+const PDFJS_WORKER_URL = "https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+const PDFJS_WORKER_SHA384 = "SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2";
+
+const LIPID_UNITS = { "mg/dL": 1, "mmol/L": 38.67 };
+
+// Each marker: canonical unit first in `units` (value × factor = canonical).
+// `label` matches the test name at the start of a report line.
+const MARKERS = [
+  { key: "ldl", name: "LDL cholesterol", short: "LDL", units: LIPID_UNITS, high: 130,
+    label: /^(?:ldl|low[\s-]*density\s*lipoprotein)(?:[\s-]*c\b|[\s-]*chol(?:esterol)?)?/i, guess: (v) => v < 20 ? "mmol/L" : "mg/dL" },
+  { key: "hdl", name: "HDL cholesterol", short: "HDL", units: LIPID_UNITS, low: 40,
+    label: /^(?:hdl|high[\s-]*density\s*lipoprotein)(?:[\s-]*c\b|[\s-]*chol(?:esterol)?)?/i, guess: (v) => v < 10 ? "mmol/L" : "mg/dL" },
+  { key: "chol", name: "Total cholesterol", short: "total cholesterol", units: LIPID_UNITS, high: 200,
+    label: /^(?:total\s*cholesterol|cholesterol(?:,?\s*total)?)/i, guess: (v) => v < 20 ? "mmol/L" : "mg/dL" },
+  { key: "trig", name: "Triglycerides", short: "triglycerides", units: { "mg/dL": 1, "mmol/L": 88.57 }, high: 150,
+    label: /^triglycerides?/i, guess: (v) => v < 15 ? "mmol/L" : "mg/dL" },
+  { key: "hba1c", name: "HbA1c", short: "HbA1c", units: { "%": 1, "mmol/mol": null }, high: 5.7,
+    label: /^(?:h(?:a)?emoglobin\s*a1c|hb\s*a1c|hba1c|a1c|glycated\s*h(?:a)?emoglobin)/i, guess: (v) => v > 20 ? "mmol/mol" : "%" },
+  { key: "glucose", name: "Fasting glucose", short: "fasting glucose", units: { "mg/dL": 1, "mmol/L": 18.016 }, high: 100,
+    label: /^(?:fasting\s*)?(?:plasma\s*)?glucose(?:,?\s*(?:fasting|serum|plasma))?/i, guess: (v) => v < 30 ? "mmol/L" : "mg/dL" },
+  { key: "vitd", name: "Vitamin D (25-OH)", short: "vitamin D", units: { "ng/mL": 1, "nmol/L": 0.4006 }, low: 30,
+    label: /^(?:vitamin\s*d[23]?|25\s*[-(]?\s*(?:oh|hydroxy)\)?\s*(?:vitamin\s*d[23]?)?)/i },
+  { key: "b12", name: "Vitamin B12", short: "vitamin B12", units: { "pg/mL": 1, "pmol/L": 1.355 }, low: 200,
+    label: /^(?:vitamin\s*b[\s-]*12|b[\s-]*12|cobalamin)/i },
+  { key: "ferritin", name: "Ferritin", short: "ferritin", units: { "ng/mL": 1, "µg/L": 1 }, low: 30,
+    label: /^ferritin/i },
+  { key: "hgb", name: "Hemoglobin", short: "hemoglobin", units: { "g/dL": 1, "g/L": 0.1 }, low: 12,
+    label: /^(?:h(?:a)?emoglobin|hgb|hb)\b(?!\s*a1c)/i, guess: (v) => v > 25 ? "g/L" : "g/dL" },
+  { key: "uric", name: "Uric acid", short: "uric acid", units: { "mg/dL": 1, "µmol/L": 0.01681 }, high: 7,
+    label: /^(?:uric\s*acid|urate)/i, guess: (v) => v > 20 ? "µmol/L" : "mg/dL" },
+  { key: "egfr", name: "eGFR (kidney function)", short: "eGFR", units: { "mL/min/1.73m²": 1 }, low: 60,
+    label: /^(?:e\s*gfr|estimated\s*gfr|estimated\s*glomerular\s*filtration\s*rate)/i },
+];
+const MARKER = Object.fromEntries(MARKERS.map((m) => [m.key, m]));
+
+const UNIT_PATTERNS = [
+  [/mmol\/mol/i, "mmol/mol"], [/mmol\/l/i, "mmol/L"], [/mg\/dl/i, "mg/dL"], [/ng\/ml/i, "ng/mL"],
+  [/nmol\/l/i, "nmol/L"], [/pg\/ml/i, "pg/mL"], [/pmol\/l/i, "pmol/L"], [/(?:µ|μ|u|mc)g\/l/i, "µg/L"],
+  [/(?:µ|μ|u)mol\/l/i, "µmol/L"], [/g\/dl/i, "g/dL"], [/g\/l/i, "g/L"], [/ml\/min/i, "mL/min/1.73m²"], [/%/, "%"],
+];
+
+const CONDITIONS = [
+  ["kidney", "I have kidney disease"],
+  ["pregnant", "I'm pregnant or breastfeeding"],
+  ["bloodThinner", "I take a blood thinner (like warfarin)"],
+];
+
+function getHealth() {
+  const h = readLS(LS_HEALTH, null);
+  return h && typeof h === "object" ? { markers: {}, conditions: {}, ...h } : { markers: {}, conditions: {} };
+}
+
+function toCanonical(mk, value, unit) {
+  if (mk.key === "hba1c" && unit === "mmol/mol") return value / 10.929 + 2.15;
+  const f = mk.units[unit];
+  return f == null ? value : value * f;
+}
+
+function markerStatus(mk, entry) {
+  if (!entry || entry.value === "" || entry.value == null) return null;
+  const value = Number(entry.value);
+  if (!Number.isFinite(value)) return null;
+  const v = toCanonical(mk, value, entry.unit);
+  let status = "ok";
+  if (mk.high != null && v >= mk.high) status = "high";
+  if (mk.low != null && v < mk.low) status = "low";
+  return { v, status };
+}
+
+function healthEntries(h) {
+  return MARKERS.map((mk) => ({ mk, entry: h.markers[mk.key], st: markerStatus(mk, h.markers[mk.key]) }))
+    .filter((e) => e.st);
+}
+
+function rangeText(mk) {
+  const unit = Object.keys(mk.units)[0];
+  if (mk.high != null) return `usually under ${mk.high} ${unit}`;
+  return `usually ${mk.low} ${unit} or more`;
+}
+
+const STATUS_STYLE = {
+  ok: ["In range", "var(--risk0)"],
+  high: ["High", "var(--risk2)"],
+  low: ["Low", "var(--risk2)"],
+};
+
+/* ---- Reading a PDF report ---- */
+
+async function loadPdfJs() {
+  await loadScript(PDFJS_URL, PDFJS_SRI, "pdfjsLib");
+  const lib = window.pdfjsLib;
+  if (!lib.GlobalWorkerOptions.workerSrc) {
+    // The worker can't use a script integrity attribute, so check its hash by hand.
+    const res = await fetch(PDFJS_WORKER_URL);
+    if (!res.ok) throw new Error("couldn't load the PDF reader");
+    const buf = await res.arrayBuffer();
+    const hash = new Uint8Array(await crypto.subtle.digest("SHA-384", buf));
+    if (btoa(String.fromCharCode(...hash)) !== PDFJS_WORKER_SHA384) throw new Error("the PDF reader failed a security check");
+    lib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([buf], { type: "text/javascript" }));
+  }
+  return lib;
+}
+
+async function pdfLines(file) {
+  const pdfjs = await loadPdfJs();
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const lines = [];
+  for (let i = 1; i <= Math.min(doc.numPages, 30); i++) {
+    const page = await doc.getPage(i);
+    const content = await page.getTextContent();
+    const rows = [];
+    for (const it of content.items) {
+      if (!it.str || !it.str.trim()) continue;
+      const [x, y] = [it.transform[4], it.transform[5]];
+      let row = rows.find((r) => Math.abs(r.y - y) < 3);
+      if (!row) rows.push(row = { y, items: [] });
+      row.items.push({ x, s: it.str });
+    }
+    rows.sort((a, b) => b.y - a.y);
+    for (const r of rows) {
+      lines.push(r.items.sort((a, b) => a.x - b.x).map((t) => t.s).join(" ").replace(/\s+/g, " ").trim());
+    }
+  }
+  return lines;
+}
+
+function detectUnit(text, mk) {
+  for (const [re, unit] of UNIT_PATTERNS) {
+    if (re.test(text) && unit in mk.units) return unit;
+  }
+  return null;
+}
+
+function extractMarkers(lines) {
+  const found = {};
+  for (const raw of lines) {
+    const line = raw.replace(/^[^a-z0-9]+/i, "").replace(/^(?:(?:serum|plasma|blood)\s+|[sp]\s*[-.:]\s*)/i, "");
+    if (/ratio|urine|\bnon[\s-]*hdl/i.test(line)) continue;
+    for (const mk of MARKERS) {
+      const m = line.match(mk.label);
+      if (!m) continue;
+      if (found[mk.key]) break;
+      const rest = line.slice(m[0].length).replace(/25\s*[-(]?\s*(?:oh|hydroxy)\)?/gi, " ");
+      const nm = rest.match(/([<>≤≥])?\s*(\d+(?:[.,]\d+)?)/);
+      if (!nm) break;
+      const value = parseFloat(nm[2].replace(",", "."));
+      const after = rest.slice(nm.index + nm[0].length);
+      const unit = detectUnit(after, mk) || detectUnit(rest, mk) || (mk.guess ? mk.guess(value) : Object.keys(mk.units)[0]);
+      found[mk.key] = { value, unit };
+      break;
+    }
+  }
+  return found;
+}
+
+/* ---- Pointers for a product ---- */
+
+// Shared per-100 g flags. Thresholds follow the UK "traffic light" label; drinks use the 5 g sugar line.
+function productFlags(p) {
+  const kind = productKind(p);
+  const drink = kind === "beverage" || kind === "water";
+  const nu = readNutrients(p);
+  const n = p.nutriments || {};
+  const cats = p.categories_tags || [];
+  const salt = nu.sodiumMg == null ? null : nu.sodiumMg * 2.5 / 1000;
+  return {
+    drink,
+    per: drink ? "per 100 ml" : "per 100 g",
+    nu,
+    salt,
+    inCat: (...tags) => tags.some((t) => cats.includes(t)),
+    trans: num(n["trans-fat_100g"]),
+    carbs: num(n["carbohydrates_100g"]),
+    ironMg: (num(n["iron_100g"]) ?? 0) * 1000,
+    vitDug: (num(n["vitamin-d_100g"]) ?? 0) * 1e6,
+    b12ug: (num(n["vitamin-b12_100g"]) ?? 0) * 1e6,
+    satHigh: nu.satFat != null && nu.satFat > (drink ? 2.5 : 5),
+    satLow: nu.satFat != null && nu.satFat <= (drink ? 0.75 : 1.5),
+    sugarHigh: nu.sugars != null && nu.sugars > (drink ? 5 : 22.5),
+    sugarLow: nu.sugars != null && nu.sugars <= (drink ? 2.5 : 5),
+    saltHigh: salt != null && salt > (drink ? 0.75 : 1.5),
+    saltLow: salt != null && salt <= 0.3,
+    fiberHigh: nu.fiber != null && nu.fiber >= 6,
+    proteinHigh: nu.protein != null && nu.protein >= (drink ? 3 : 10),
+    kcalHigh: nu.kcal != null && nu.kcal >= (drink ? 40 : 400),
+    kcalLow: nu.kcal != null && nu.kcal <= (drink ? 10 : 100),
+    alcohol: cats.includes("en:alcoholic-beverages"),
+  };
+}
+
+function personalInsights(p, h) {
+  const st = {};
+  for (const e of healthEntries(h)) st[e.mk.key] = e;
+  const hi = (k) => st[k]?.st.status === "high";
+  const lo = (k) => st[k]?.st.status === "low";
+  const yours = (k) => {
+    const e = st[k];
+    const amount = e.entry.unit === "%" ? `${e.entry.value}%` : `${e.entry.value} ${e.entry.unit}`;
+    return `your ${e.mk.short} was ${amount}, ${e.st.status === "high" ? "above" : "below"} the usual range`;
+  };
+
+  const { drink, per, nu, inCat, trans, carbs, ironMg, vitDug, b12ug, salt,
+    satHigh, satLow, sugarHigh, sugarLow, fiberHigh, saltHigh, alcohol } = productFlags(p);
+
+  const out = [];
+  const add = (level, text) => out.push({ level, text });
+  let fiberSaid = false;
+
+  const ldlKey = hi("ldl") ? "ldl" : hi("chol") ? "chol" : null;
+  if (ldlKey) {
+    if (satHigh) add("warn", `High in saturated fat (${fmt(nu.satFat, "g")} ${per}). Saturated fat can raise LDL cholesterol, and ${yours(ldlKey)}.`);
+    else if (satLow) add("good", `Low in saturated fat (${fmt(nu.satFat, "g")} ${per}), a good choice since ${yours(ldlKey)}.`);
+    if (fiberHigh) { add("good", `High in fiber (${fmt(nu.fiber, "g")} ${per}), which can help lower LDL cholesterol.`); fiberSaid = true; }
+  }
+  if (trans != null && trans > 0.1 && (ldlKey || lo("hdl"))) {
+    add("warn", `Contains trans fat (${fmt(trans, "g")} ${per}), which raises LDL and lowers HDL cholesterol, and ${yours(ldlKey || "hdl")}.`);
+  }
+
+  const sugarKey = hi("hba1c") ? "hba1c" : hi("glucose") ? "glucose" : null;
+  if (sugarKey) {
+    if (sugarHigh) add("warn", `High in sugar (${fmt(nu.sugars, "g")} ${per}), which might push up your blood sugar. ${cap(yours(sugarKey))}.`);
+    else if (carbs != null && carbs >= 60 && (nu.fiber ?? 0) < 3) add("warn", `Mostly starchy carbohydrates with little fiber (${fmt(carbs, "g")} ${per}), which can raise blood sugar quickly. ${cap(yours(sugarKey))}.`);
+    else if (sugarLow) add("good", `Low in sugar (${fmt(nu.sugars, "g")} ${per}), a good choice for keeping your blood sugar steady.`);
+    if (fiberHigh && !fiberSaid) add("good", `High in fiber (${fmt(nu.fiber, "g")} ${per}), which slows how fast sugar reaches your blood.`);
+  }
+
+  if (hi("trig")) {
+    if (sugarHigh) add("warn", `Sugar can raise triglycerides, and ${yours("trig")}. This has ${fmt(nu.sugars, "g")} ${per}.`);
+    if (alcohol) add("warn", `Alcohol can raise triglycerides, and ${yours("trig")}.`);
+  }
+
+  if (lo("vitd")) {
+    if (vitDug > 0) add("good", `Contains vitamin D (${fmt(vitDug, "µg")} ${per}), which can help since ${yours("vitd")}.`);
+    else if (inCat("en:fatty-fishes", "en:salmons", "en:sardines", "en:mackerels", "en:herrings", "en:trouts")) {
+      add("good", `Oily fish is one of the few foods naturally rich in vitamin D, and ${yours("vitd")}.`);
+    }
+  }
+
+  if (lo("b12")) {
+    if (b12ug > 0) add("good", `Contains vitamin B12 (${fmt(b12ug, "µg", 2)} ${per}), which can help since ${yours("b12")}.`);
+    else if (inCat("en:meats", "en:fishes", "en:seafood", "en:eggs", "en:dairies")) {
+      add("good", `Animal foods like this are a natural source of vitamin B12, and ${yours("b12")}.`);
+    }
+  }
+
+  const ironKey = lo("ferritin") ? "ferritin" : lo("hgb") ? "hgb" : null;
+  if (ironKey) {
+    if (ironMg >= 2.1) add("good", `A good source of iron (${fmt(ironMg, "mg")} ${per}), which can help since ${yours(ironKey)}.`);
+    if (inCat("en:teas", "en:coffees", "en:tea-based-beverages", "en:coffee-drinks")) {
+      add("info", `Tea and coffee can reduce how much iron you absorb from food. Since ${yours(ironKey)}, try having them between meals rather than with them.`);
+    }
+  }
+
+  if (hi("uric")) {
+    if (drink && sugarHigh) add("warn", `Sugary drinks can raise uric acid, and ${yours("uric")}.`);
+    if (alcohol) add("warn", `Alcohol, especially beer, can raise uric acid, and ${yours("uric")}.`);
+    if (inCat("en:offals")) add("warn", `Organ meats are high in purines, which raise uric acid, and ${yours("uric")}.`);
+  }
+
+  if (lo("egfr") || h.conditions.kidney) {
+    const why = lo("egfr") ? yours("egfr") : "you noted kidney disease";
+    const phosphates = additiveTags(p).map(additiveInfo).filter((a) => /^E(338|339|340|341|343|450|451|452)/.test(a.code));
+    if (phosphates.length) add("warn", `Contains phosphate additives (${phosphates.map((a) => a.code).join(", ")}), which the body absorbs easily. They're a concern with reduced kidney function, and ${why}.`);
+    if (saltHigh) add("warn", `High in salt (${fmt(salt, "g", 2)} ${per}). Limiting salt is usually advised for kidney health, and ${why}.`);
+  }
+
+  const order = { warn: 0, info: 1, good: 2 };
+  return out.sort((a, b) => order[a.level] - order[b.level]);
+}
+
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+function showHealth() {
+  showView("health");
+  const h = getHealth();
+  if (!h.consent) return renderConsent();
+  renderHealthForm(h);
+}
+
+function renderConsent() {
+  $("#healthBody").innerHTML = `<div class="card stack">
+    <h2>Personal pointers (beta)</h2>
+    <p>Add your blood test results and every product you scan will get pointers based on them. For example, it flags
+      saturated fat if your LDL cholesterol is high, or vitamin D if yours is low.</p>
+    <ul class="bullets">
+      <li><b>Your results stay on this device.</b> They're saved in this browser only and never uploaded. A PDF report
+        is read right here on your phone. Anyone who uses this browser on this device could see them.</li>
+      <li><b>This is not medical advice.</b> Pointers are general nutrition information and can be wrong for your
+        situation. Talk to your doctor before changing your diet, especially if you have a medical condition,
+        take medication, or are pregnant.</li>
+      <li><b>You can delete everything at any time</b> from this screen.</li>
+    </ul>
+    <label class="check"><input type="checkbox" id="consentBox">
+      <span>I understand, and I want to add my blood test results.</span></label>
+    <button class="btn" id="consentBtn" disabled>Continue</button>
+    <a class="btn ghost" href="#/">Not now</a>
+  </div>`;
+  $("#consentBox").onchange = (e) => { $("#consentBtn").disabled = !e.target.checked; };
+  $("#consentBtn").onclick = () => {
+    writeLS(LS_HEALTH, { ...getHealth(), consent: { at: new Date().toISOString() } });
+    showHealth();
+  };
+}
+
+function renderHealthForm(h) {
+  const rows = MARKERS.map((mk) => {
+    const e = h.markers[mk.key] || {};
+    const unit = e.unit || Object.keys(mk.units)[0];
+    return `<div class="hm-row" data-key="${mk.key}">
+      <label for="hv-${mk.key}">${esc(mk.name)}</label>
+      <input id="hv-${mk.key}" type="number" inputmode="decimal" step="any" min="0" value="${esc(e.value ?? "")}" aria-label="${esc(mk.name)} value">
+      <select id="hu-${mk.key}" aria-label="${esc(mk.name)} unit">${Object.keys(mk.units).map((u) =>
+        `<option${u === unit ? " selected" : ""}>${esc(u)}</option>`).join("")}</select>
+      <div class="st muted"></div>
+    </div>`;
+  }).join("");
+
+  $("#healthBody").innerHTML = `
+  <div class="card stack">
+    <h2>Upload your report</h2>
+    <p class="muted">Choose the PDF from your lab or doctor's website. It's read on this device and never uploaded.</p>
+    <input type="file" id="reportFile" accept="application/pdf,.pdf" hidden>
+    <button class="btn" id="reportBtn">📄 Choose PDF report</button>
+    <div id="reportMsg" class="muted"></div>
+  </div>
+
+  <div class="card">
+    <h2>Your results</h2>
+    <p class="muted" style="margin-bottom:6px">Fill in what you have and leave the rest blank. Check any numbers read from
+      a report against the report itself, units included. Usual ranges vary between labs.</p>
+    <label class="muted" for="reportDate">Date of the test</label>
+    <input class="hdate" id="reportDate" type="date" value="${esc(h.reportDate || "")}">
+    <div id="markerRows" style="margin-top:6px">${rows}</div>
+  </div>
+
+  <div class="card">
+    <h2>Anything that changes the advice?</h2>
+    ${CONDITIONS.map(([k, label]) => `<label class="check"><input type="checkbox" id="hc-${k}"${h.conditions[k] ? " checked" : ""}>
+      <span>${esc(label)}</span></label>`).join("")}
+  </div>
+
+  <div class="card stack">
+    <button class="btn big" id="saveHealth">Save my results</button>
+    <div id="saveMsg" class="muted" style="text-align:center"></div>
+  </div>
+
+  <div class="card stack">
+    <h2>Delete my health data</h2>
+    <p class="muted">Removes your results and your agreement from this device. Your scan history stays.</p>
+    <button class="btn secondary" id="deleteHealth">Delete all health data</button>
+  </div>`;
+
+  const refresh = (row) => {
+    const mk = MARKER[row.dataset.key];
+    const entry = { value: row.querySelector("input").value, unit: row.querySelector("select").value };
+    const st = markerStatus(mk, entry);
+    const out = row.querySelector(".st");
+    if (!st) { out.textContent = `Usual range: ${rangeText(mk)}`; out.style.color = ""; return; }
+    const [label, color] = STATUS_STYLE[st.status];
+    out.textContent = `${label} · ${rangeText(mk)}`;
+    out.style.color = color;
+  };
+  document.querySelectorAll(".hm-row").forEach((row) => {
+    refresh(row);
+    row.querySelector("input").oninput = () => { row.classList.remove("imported"); refresh(row); };
+    row.querySelector("select").onchange = () => refresh(row);
+  });
+
+  $("#reportBtn").onclick = () => $("#reportFile").click();
+  $("#reportFile").onchange = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    const msg = $("#reportMsg");
+    msg.innerHTML = `<span class="spinner"></span>Reading ${esc(file.name)}…`;
+    try {
+      const found = extractMarkers(await pdfLines(file));
+      const keys = Object.keys(found);
+      for (const k of keys) {
+        const row = document.querySelector(`.hm-row[data-key="${k}"]`);
+        row.querySelector("input").value = found[k].value;
+        row.querySelector("select").value = found[k].unit;
+        row.classList.add("imported");
+        refresh(row);
+      }
+      msg.textContent = keys.length
+        ? `Found ${keys.length} result${keys.length > 1 ? "s" : ""}: ${keys.map((k) => MARKER[k].short).join(", ")}. They're highlighted below. Check them, then tap Save.`
+        : "Couldn't find any results this app understands in that PDF. If it's a scanned image, type the numbers in below.";
+    } catch (err) {
+      msg.textContent = `Couldn't read that PDF (${err.message}). You can type the numbers in below.`;
+    }
+  };
+
+  $("#saveHealth").onclick = () => {
+    const markers = {};
+    document.querySelectorAll(".hm-row").forEach((row) => {
+      const value = row.querySelector("input").value.trim();
+      if (value !== "" && Number.isFinite(Number(value))) markers[row.dataset.key] = { value: Number(value), unit: row.querySelector("select").value };
+    });
+    const conditions = Object.fromEntries(CONDITIONS.map(([k]) => [k, $(`#hc-${k}`).checked]));
+    writeLS(LS_HEALTH, { ...getHealth(), markers, conditions, reportDate: $("#reportDate").value });
+    toast("Blood work saved ✓");
+    document.querySelectorAll(".hm-row.imported").forEach((r) => r.classList.remove("imported"));
+    const n = Object.keys(markers).length;
+    $("#saveMsg").textContent = n
+      ? `Saved ${n} result${n > 1 ? "s" : ""}. Products you scan will now show pointers for you.`
+      : "Saved. Add at least one result to get pointers.";
+  };
+
+  $("#deleteHealth").onclick = () => {
+    if (!confirm("Delete all your health data from this device?")) return;
+    try { localStorage.removeItem(LS_HEALTH); } catch { /* storage unavailable */ }
+    showHealth();
+  };
+}
+
+/* ============ Profile ============
+   The profile (name, goals, foods to avoid, diet) is kept only in this browser. */
+
+const LS_PROFILE = "fs_profile_v1";
+
+const GOALS = [
+  { key: "sugar", em: "🍬", label: "Less sugar", sub: "Flag sugary products" },
+  { key: "heart", em: "❤️", label: "Heart health", sub: "Watch saturated fat and salt" },
+  { key: "salt", em: "🧂", label: "Less salt", sub: "Flag salty products" },
+  { key: "protein", em: "💪", label: "More protein", sub: "Spot protein-rich food" },
+  { key: "fiber", em: "🌾", label: "More fiber", sub: "Spot high-fiber food" },
+  { key: "additives", em: "🧪", label: "Fewer additives", sub: "Flag risky additives" },
+  { key: "calories", em: "⚖️", label: "Watch calories", sub: "Flag calorie-dense food" },
+];
+
+const AVOIDS = [
+  { key: "gluten", em: "🌾", label: "Gluten", tags: ["en:gluten"] },
+  { key: "milk", em: "🥛", label: "Milk", tags: ["en:milk"] },
+  { key: "eggs", em: "🥚", label: "Eggs", tags: ["en:eggs"] },
+  { key: "peanuts", em: "🥜", label: "Peanuts", tags: ["en:peanuts"] },
+  { key: "nuts", em: "🌰", label: "Tree nuts", tags: ["en:nuts"] },
+  { key: "soy", em: "🫘", label: "Soy", tags: ["en:soybeans"] },
+  { key: "fish", em: "🐟", label: "Fish", tags: ["en:fish"] },
+  { key: "shellfish", em: "🦐", label: "Shellfish", tags: ["en:crustaceans", "en:molluscs"] },
+  { key: "sesame", em: "🌱", label: "Sesame", tags: ["en:sesame-seeds"] },
+];
+
+const DIETS = [["", "No preference"], ["vegetarian", "Vegetarian"], ["vegan", "Vegan"]];
+
+function getProfile() {
+  const p = readLS(LS_PROFILE, null);
+  if (!p || typeof p !== "object" || !p.name) return null;
+  return { goals: [], avoid: [], diet: "", ...p };
+}
+
+function saveProfile(p) { writeLS(LS_PROFILE, p); }
+
+function listWords(words) {
+  if (words.length < 2) return words.join("");
+  return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+}
+
+function profileInsights(p, profile, h) {
+  const out = [];
+  const add = (level, text) => out.push({ level, text });
+
+  // Allergens. Open Food Facts derives these from the ingredient list.
+  const allergens = p.allergens_tags || [];
+  const traces = p.traces_tags || [];
+  const hasIngredients = (p.ingredients_n ?? 0) > 0 || allergens.length > 0;
+  const avoid = AVOIDS.filter((a) => profile.avoid.includes(a.key));
+  if (avoid.length) {
+    const contains = avoid.filter((a) => a.tags.some((t) => allergens.includes(t)));
+    const traced = avoid.filter((a) => !contains.includes(a) && a.tags.some((t) => traces.includes(t)));
+    const names = (list) => listWords(list.map((a) => a.label.toLowerCase()));
+    if (contains.length) add("warn", `Contains ${names(contains)}, which you avoid.`);
+    if (traced.length) add("info", `May contain traces of ${names(traced)}.`);
+    if (!hasIngredients) add("info", `No ingredient list on file, so we can't check this for ${names(avoid)}. Check the package.`);
+    else if (!contains.length && !traced.length) add("good", `No ${names(avoid)} listed. If you have an allergy, always double-check the package.`);
+  }
+
+  const an = p.ingredients_analysis_tags || [];
+  if (profile.diet === "vegan") {
+    if (an.includes("en:non-vegan")) add("warn", "Not vegan: it has animal-derived ingredients.");
+    else if (an.includes("en:maybe-vegan") || an.includes("en:vegan-status-unknown")) add("info", "Might not be vegan. Some ingredients are unclear.");
+    else if (an.includes("en:vegan")) add("good", "Vegan, based on its ingredients.");
+  } else if (profile.diet === "vegetarian") {
+    if (an.includes("en:non-vegetarian")) add("warn", "Not vegetarian: it has meat or fish ingredients.");
+    else if (an.includes("en:maybe-vegetarian") || an.includes("en:vegetarian-status-unknown")) add("info", "Might not be vegetarian. Some ingredients are unclear.");
+    else if (an.includes("en:vegetarian")) add("good", "Vegetarian, based on its ingredients.");
+  }
+
+  // Goals. Skip what the blood work pointers already cover.
+  const goals = new Set(profile.goals);
+  const st = h.consent ? Object.fromEntries(healthEntries(h).map((e) => [e.mk.key, e.st.status])) : {};
+  const bloodFat = st.ldl === "high" || st.chol === "high";
+  const bloodSugar = st.hba1c === "high" || st.glucose === "high";
+  const bloodSalt = st.egfr === "low" || (h.consent && h.conditions.kidney);
+  const f = productFlags(p);
+
+  if (goals.has("sugar") && !bloodSugar) {
+    if (f.sugarHigh) add("warn", `High in sugar (${fmt(f.nu.sugars, "g")} ${f.per}), and you're cutting back on sugar.`);
+    else if (f.sugarLow) add("good", `Low in sugar (${fmt(f.nu.sugars, "g")} ${f.per}), in line with your goal.`);
+  }
+  if (goals.has("heart") && !bloodFat) {
+    if (f.satHigh) add("warn", `High in saturated fat (${fmt(f.nu.satFat, "g")} ${f.per}), which isn't great for heart health.`);
+    else if (f.satLow && !f.saltHigh) add("good", `Low in saturated fat (${fmt(f.nu.satFat, "g")} ${f.per}), good for your heart-health goal.`);
+  }
+  if ((goals.has("salt") || goals.has("heart")) && !bloodSalt) {
+    if (f.saltHigh) add("warn", `High in salt (${fmt(f.salt, "g", 2)} ${f.per}), and you're watching your salt.`);
+    else if (goals.has("salt") && f.saltLow) add("good", `Low in salt (${fmt(f.salt, "g", 2)} ${f.per}), in line with your goal.`);
+  }
+  if (goals.has("protein") && f.proteinHigh) add("good", `A good source of protein (${fmt(f.nu.protein, "g")} ${f.per}).`);
+  if (goals.has("fiber") && f.fiberHigh && !bloodFat && !bloodSugar) add("good", `High in fiber (${fmt(f.nu.fiber, "g")} ${f.per}).`);
+  if (goals.has("additives")) {
+    const risky = additiveTags(p).map(additiveInfo).filter((a) => a.risk >= 2);
+    if (risky.length) add("warn", `Has ${risky.length} additive${risky.length > 1 ? "s" : ""} you may want to limit: ${risky.map((a) => `${a.code} (${a.name.toLowerCase()})`).join(", ")}.`);
+    else if (hasIngredients && !additiveTags(p).length) add("good", "No additives listed.");
+  }
+  if (goals.has("calories")) {
+    if (f.kcalHigh) add("warn", `Calorie-dense (${fmt(f.nu.kcal, "kcal", 0)} ${f.per}). Keep an eye on the portion size.`);
+    else if (f.kcalLow) add("good", `Light, at ${fmt(f.nu.kcal, "kcal", 0)} ${f.per}.`);
+  }
+  return out;
+}
+
+const INSIGHT_ORDER = { warn: 0, info: 1, good: 2 };
+
+function personalItems(p) {
+  const profile = getProfile();
+  const h = getHealth();
+  const hasBlood = !!h.consent && healthEntries(h).length > 0;
+  const hasPrefs = !!profile && (profile.goals.length > 0 || profile.avoid.length > 0 || !!profile.diet);
+  const items = [
+    ...(profile ? profileInsights(p, profile, h) : []),
+    ...(hasBlood ? personalInsights(p, h) : []),
+  ].sort((a, b) => INSIGHT_ORDER[a.level] - INSIGHT_ORDER[b.level]);
+  return { items, hasBlood, hasPrefs, h };
+}
+
+function personalHTML(p, pi) {
+  const { items, hasBlood, hasPrefs, h } = pi;
+  if (!hasBlood && !hasPrefs) {
+    return `<a class="card cta-card" href="#/profile"><span class="em">✨</span>
+      <div class="txt"><b>Make it personal</b><span class="muted small">Pick goals or foods you avoid, and every product will tell you how it fits.</span></div>
+      <span class="go">›</span></a>`;
+  }
+  const icons = { warn: "!", info: "i", good: "✓" };
+  let inner;
+  if (items.length) {
+    inner = `<ul class="insights">${items.map((x) => `<li><span class="ico ${x.level}">${icons[x.level]}</span>
+      <div>${esc(x.text)}</div></li>`).join("")}</ul>`;
+  } else {
+    inner = `<p class="muted">Nothing in this product stands out for your profile.</p>`;
+  }
+  const notes = [];
+  if (hasBlood && h.conditions.pregnant) notes.push("You noted pregnancy or breastfeeding. Your nutrient needs differ, so check these pointers with your doctor or midwife.");
+  if (hasBlood && h.conditions.bloodThinner) notes.push("You noted a blood thinner. Some foods interact with these medicines, so check with your doctor before changing your diet.");
+  const basis = hasBlood
+    ? `your ${hasPrefs ? "goals and " : ""}blood work${h.reportDate ? ` from ${esc(h.reportDate)}` : ""}`
+    : "your goals";
+  return `<section class="card foryou" id="foryou">
+    <h2><span>For you <span class="spark">✨</span></span></h2>
+    ${inner}
+    ${notes.map((t) => `<p class="muted small" style="margin-top:8px">${esc(t)}</p>`).join("")}
+    <p class="foot muted">Based on ${basis}. General information, not medical advice.
+      ${hasBlood ? `<a class="link" href="#/health">Update blood work</a>` : `<a class="link" href="#/health">Add blood work (optional)</a>`}</p>
+  </section>`;
+}
+
+/* ============ Shared UI ============ */
+
+let renderToken = 0;
+let pendingHash = "";
+let toastTimer = 0;
+
+function toast(msg) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+function showView(name) {
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${name}`));
+  document.body.dataset.view = name;
+  window.scrollTo(0, 0);
+}
+
+function setTopbar(title, back) {
+  $("#topTitle").innerHTML = title
+    ? esc(title)
+    : `<span class="brandmark"><span class="logo">🥕</span>Food Scanner</span>`;
+  $("#backBtn").hidden = !back;
+  const profile = getProfile();
+  $("#topAvatar").textContent = profile ? initial(profile.name) : "";
+}
+
+function initial(name) { return (name || "?").trim().charAt(0).toUpperCase() || "?"; }
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
+
+function scoreBadge(score) {
+  return score == null ? `<span class="badge na">n/a</span>` : `<span class="badge" style="background:${rating(score).color}">${score}</span>`;
+}
+
+function imgBox(url, cls = "pimg") {
+  const img = safeImg(url);
+  return `<div class="${cls}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : "🥫"}</div>`;
+}
+
+// x is a history entry ({code, name, brand, img, score}) or an Open Food Facts product plus score.
+function pcardHTML(x) {
+  return `<a class="pcard" href="#/p/${esc(x.code)}">
+    ${imgBox(x.img ?? x.image_front_small_url)}
+    ${scoreBadge(x.score)}
+    <div class="pname">${esc(x.name ?? productName(x))}</div>
+    <div class="pbrand">${esc(x.brand ?? brandLine(x))}</div>
+  </a>`;
+}
+
+function productRow(p, score) {
+  return `<li><a href="#/p/${esc(p.code)}">
+    ${imgBox(p.image_front_small_url)}
+    <div class="txt"><div class="name">${esc(productName(p))}</div>
+      <div class="muted small">${esc(brandLine(p))}</div></div>
+    ${scoreBadge(score)}
+  </a></li>`;
+}
+
+function goTo(q) {
+  const v = q.trim();
+  if (!v) return;
+  const digits = v.replace(/[\s-]/g, "");
+  location.hash = /^\d{6,14}$/.test(digits) ? `#/p/${digits}` : `#/search/${encodeURIComponent(v)}`;
+}
+
+function goalTiles(selected) {
+  return `<div class="tiles">${GOALS.map((g) => `<button type="button" class="tile${selected.includes(g.key) ? " on" : ""}" data-goal="${g.key}" aria-pressed="${selected.includes(g.key)}">
+    <span class="em">${g.em}</span><b>${esc(g.label)}</b><small>${esc(g.sub)}</small></button>`).join("")}</div>`;
+}
+
+function avoidChips(selected) {
+  return `<div class="chipset">${AVOIDS.map((a) => `<button type="button" class="chip${selected.includes(a.key) ? " on" : ""}" data-avoid="${a.key}" aria-pressed="${selected.includes(a.key)}">
+    ${a.em} ${esc(a.label)}</button>`).join("")}</div>`;
+}
+
+function dietSeg(selected) {
+  return `<div class="seg" role="group" aria-label="Diet">${DIETS.map(([k, label]) =>
+    `<button type="button" class="${selected === k ? "on" : ""}" data-diet="${k}">${esc(label)}</button>`).join("")}</div>`;
+}
+
+function toggleIn(list, key) {
+  return list.includes(key) ? list.filter((k) => k !== key) : [...list, key];
+}
+
+/* ============ Routing ============ */
+
+function route() {
+  let hash = location.hash.replace(/^#\/?/, "");
+  try { hash = decodeURIComponent(hash); } catch { /* keep raw */ }
+  const token = ++renderToken;
+  const profile = getProfile();
+  if (!profile && hash !== "welcome") {
+    pendingHash = hash;
+    location.replace("#/welcome");
+    return;
+  }
+  if (hash === "welcome") {
+    if (profile) { location.replace("#/"); return; }
+    return showWelcome();
+  }
+  if (hash.startsWith("p/")) { setTopbar("Product", true); return showProduct(hash.slice(2), token); }
+  if (hash.startsWith("search/")) { setTopbar("Search", true); return showSearch(hash.slice(7), token); }
+  if (hash === "health") { setTopbar("Blood work", true); return showHealth(); }
+  if (hash === "profile") { setTopbar("Profile", false); return showProfile(); }
+  setTopbar("", false);
+  showHome();
+}
+
+/* ============ Home ============ */
+
+function showHome() {
+  showView("home");
+  const profile = getProfile();
+  const h = getHealth();
+  const hist = getHistory();
+  const first = profile.name.trim().split(/\s+/)[0];
+
+  const focus = [
+    ...GOALS.filter((g) => profile.goals.includes(g.key)).map((g) => `${g.em} ${g.label}`),
+    ...AVOIDS.filter((a) => profile.avoid.includes(a.key)).map((a) => `🚫 No ${a.label.toLowerCase()}`),
+    ...(profile.diet ? [`🥗 ${DIETS.find(([k]) => k === profile.diet)[1]}`] : []),
+  ];
+  const entries = h.consent ? healthEntries(h) : [];
+  const flagged = entries.filter((e) => e.st.status !== "ok");
+
+  $("#homeBody").innerHTML = `
+  <section class="hero-home">
+    <p class="eyebrow">${greeting()}, ${esc(first)} 👋</p>
+    <h1>What's in your<br>food today?</h1>
+    <button class="scan-cta" data-scan><span class="pulse"></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>
+      Scan a barcode</button>
+    <form class="searchbar" id="homeSearch">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="homeQ" type="search" placeholder="Search a product or type a barcode" autocomplete="off" enterkeyhint="search" aria-label="Search">
+    </form>
+  </section>
+
+  ${focus.length ? `<div class="section-head"><h2>Your focus</h2><a class="link-btn" href="#/profile">Edit</a></div>
+    <div class="chips-scroll">${focus.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</div>`
+  : `<a class="card cta-card" href="#/profile"><span class="em">🎯</span>
+      <div class="txt"><b>Pick your goals</b><span class="muted small">Get pointers on every product you scan.</span></div><span class="go">›</span></a>`}
+
+  <a class="card cta-card blood" href="#/health" style="margin-top:14px"><span class="em">🩸</span>
+    <div class="txt">${entries.length
+      ? `<b>Blood work is on</b><span class="muted small">${flagged.length
+          ? `Watching ${esc(listWords(flagged.map((e) => e.mk.short)))}.`
+          : "All your results are in the usual range."}</span>`
+      : `<b>Add blood work <span class="muted small">(optional)</span></b><span class="muted small">Pointers based on your own results. Stays on this phone.</span>`}</div>
+    <span class="go">›</span></a>
+
+  <section class="section">
+    <div class="section-head"><h2>Recent scans</h2>${hist.length ? `<button class="link-btn" id="clearHistory">Clear</button>` : ""}</div>
+    ${hist.length ? `<div class="hscroll">${hist.map(pcardHTML).join("")}</div>`
+      : `<div class="card empty"><div class="big-emoji">🛒</div><b>Nothing scanned yet</b>
+          <p class="muted small">Tap the scan button and point your camera at any barcode.</p></div>`}
+  </section>
+
+  <details class="card how">
+    <summary>How the score works</summary>
+    <ul class="legend">
+      <li><span class="dot" style="background:var(--excellent)"></span>Excellent · 75–100</li>
+      <li><span class="dot" style="background:var(--good)"></span>Good · 50–74</li>
+      <li><span class="dot" style="background:var(--poor)"></span>Poor · 25–49</li>
+      <li><span class="dot" style="background:var(--bad)"></span>Bad · 0–24</li>
+    </ul>
+    <p class="muted small">60% nutrition (based on the Nutri-Score method), 30% additives, 10% organic label.
+      A product with a high-risk additive can't score above 49.</p>
+  </details>`;
+
+  $("#homeSearch").onsubmit = (e) => { e.preventDefault(); goTo($("#homeQ").value); };
+  const clear = $("#clearHistory");
+  if (clear) clear.onclick = () => {
+    if (!confirm("Clear your scan history?")) return;
+    writeLS(LS_HISTORY, []);
+    showHome();
+  };
+}
+
+/* ============ Search ============ */
+
+async function showSearch(q, token) {
+  showView("search");
+  const body = $("#searchBody");
+  body.innerHTML = `<section class="card"><h2>Results for “${esc(q)}”</h2>
+    <p class="muted"><span class="spinner"></span>Searching…</p></section>`;
+  try {
+    const products = await searchByName(q);
+    if (token !== renderToken) return;
+    body.innerHTML = products.length
+      ? `<section class="card"><h2>Results for “${esc(q)}”</h2><ul class="rlist">${products.map((p) => {
+          const s = scoreProduct(p);
+          return productRow(p, s ? s.total : null);
+        }).join("")}</ul></section>`
+      : `<section class="card empty"><div class="big-emoji">🔍</div><b>No products found</b>
+          <p class="muted small">Try a different name, or scan the barcode.</p></section>`;
+  } catch (e) {
+    if (token !== renderToken) return;
+    body.innerHTML = `<section class="card"><div class="notice">Search failed: ${esc(e.message)}. Check your connection and try again.</div></section>`;
+  }
+}
+
+/* ============ Product ============ */
+
+async function showProduct(code, token) {
+  showView("product");
+  const body = $("#productBody");
+  if (!/^\d{4,14}$/.test(code)) {
+    body.innerHTML = `<section class="card"><div class="notice">“${esc(code)}” isn't a valid barcode. Barcodes are 8 to 13 digits.</div></section>`;
+    return;
+  }
+  body.innerHTML = `<section class="card"><div style="display:flex;gap:14px;align-items:center">
+      <div class="skel" style="width:96px;height:96px;border-radius:14px"></div>
+      <div style="flex:1"><div class="skel" style="height:20px;width:80%"></div><div class="skel" style="height:14px;width:50%;margin-top:10px"></div></div>
+    </div><div class="skel" style="height:112px;width:112px;border-radius:50%;margin-top:18px"></div></section>
+    <section class="card"><div class="skel" style="height:70px"></div></section>`;
+  let p;
+  try {
+    p = await fetchProduct(code);
+  } catch (e) {
+    if (token !== renderToken) return;
+    body.innerHTML = `<section class="card"><div class="notice">Couldn't reach Open Food Facts: ${esc(e.message)}. Check your connection and try again.</div></section>`;
+    return;
+  }
+  if (token !== renderToken) return;
+  if (!p) {
+    body.innerHTML = `<section class="card empty stack">
+      <div class="big-emoji">🤷</div><h2 style="display:block">Product not found</h2>
+      <p class="muted">Barcode ${esc(code)} isn't in Open Food Facts yet. Add it there with photos of the
+        label and ingredients, and it will show up here once it has nutrition data.</p>
+      <a class="btn" href="${OFF}/product/${esc(code)}" target="_blank" rel="noopener">Add it on Open Food Facts</a>
+    </section>`;
+    return;
+  }
+
+  const s = scoreProduct(p);
+  addHistory(p, s ? s.total : null);
+  body.innerHTML = productHTML(p, s);
+  animateRings(body);
+  const jump = body.querySelector("[data-jump]");
+  if (jump) jump.onclick = () => $("#foryou").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (s) loadAlternatives(p, s, token);
+}
+
+const RING_C = 2 * Math.PI * 52;
+
+function ringSVG(score, tone) {
+  return `<div class="ring" data-score="${score}">
+    <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/>
+      <circle class="arc" cx="60" cy="60" r="52" style="stroke:${tone}" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C}"/></svg>
+    <span class="num" aria-label="Score ${score} out of 100">0</span></div>`;
+}
+
+function animateRings(root) {
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  root.querySelectorAll(".ring").forEach((ring) => {
+    const score = Number(ring.dataset.score);
+    const arc = ring.querySelector(".arc");
+    const num = ring.querySelector(".num");
+    const target = RING_C * (1 - score / 100);
+    if (still) { arc.style.strokeDashoffset = target; num.textContent = score; return; }
+    requestAnimationFrame(() => requestAnimationFrame(() => { arc.style.strokeDashoffset = target; }));
+    const start = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - start) / 1000);
+      num.textContent = Math.round(score * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+function productHTML(p, s) {
+  const r = s ? rating(s.total) : null;
+  const tone = r ? r.color : "var(--muted)";
+  const pi = personalItems(p);
+  const warns = pi.items.filter((x) => x.level === "warn").length;
+  let summary = "";
+  if (warns) summary = `<button class="chip warn" data-jump>⚠️ ${warns} heads-up${warns > 1 ? "s" : ""} for you</button>`;
+  else if (pi.items.some((x) => x.level === "good")) summary = `<span class="chip good">✓ Fits your profile</span>`;
+
+  return `
+  <section class="card phero" style="--tone:${tone}">
+    <div class="phero-top">
+      ${imgBox(p.image_front_url || p.image_front_small_url)}
+      <div style="min-width:0">
+        <h1>${esc(productName(p))}</h1>
+        <p class="muted small">${esc(brandLine(p))}</p>
+        <p class="muted small">Barcode ${esc(p.code)}</p>
+      </div>
+    </div>
+    ${s ? `<div class="scorewrap">${ringSVG(s.total, tone)}
+        <div><div class="rating" style="color:${tone}">${r.label}</div>
+          <div class="muted small">Health score out of 100</div>${summary}</div></div>`
+      : `<div class="notice" style="margin-top:16px">Not enough nutrition data to score this product.
+          You can help by adding it on <a class="link" href="${OFF}/product/${esc(p.code)}" target="_blank" rel="noopener">Open Food Facts</a>.</div>
+          ${summary ? `<div style="margin-top:10px">${summary}</div>` : ""}`}
+  </section>
+  ${personalHTML(p, pi)}
+  ${s ? breakdownHTML(s) + nutritionHTML(s) + additivesHTML(s) : ""}
+  ${s ? `<section class="section">
+    <div class="section-head"><h2>Better alternatives</h2>
+      <select class="mini" id="countrySel" aria-label="Country">${COUNTRIES.map(([v, l]) =>
+        `<option value="${v}"${v === readLS(LS_COUNTRY, "") ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+    <div class="hscroll" id="altBody"></div>
+  </section>` : ""}
+  <p class="muted small center" style="margin:10px 0">
+    <a class="link" href="${OFF}/product/${esc(p.code)}" target="_blank" rel="noopener">View or correct this product on Open Food Facts</a>
+  </p>`;
+}
+
+function breakdownHTML(s) {
+  const n = s.nutrition;
+  const nutNote = n.source === "off" ? " (from the Nutri-Score grade)" : n.source === "water" ? " (water)" : "";
+  const row = (label, weight, value, extra = "") => `<li><span>${label} <span class="muted small">· ${weight}${extra}</span></span>
+    <b>${value}<span class="muted small">/100</span></b>
+    <div class="bar"><i style="width:${value}%;background:${rating(value).color}"></i></div></li>`;
+  return `<section class="card">
+    <h2>Why this score</h2>
+    <ul class="meters">
+      ${row("Nutrition", "60%", n.value, nutNote)}
+      ${row("Additives", "30%", s.additiveScore)}
+      ${row("Organic", "10%", s.organic ? 100 : 0)}
+    </ul>
+    ${s.capped ? `<p class="muted small" style="margin-top:8px">Capped at 49 because it contains a high-risk additive.</p>` : ""}
+  </section>`;
+}
+
+const LEVELS = [
+  { max: 2, label: "Low", color: "var(--risk0)" },
+  { max: 5, label: "Moderate", color: "var(--risk1)" },
+  { max: 7, label: "High", color: "var(--risk2)" },
+  { max: 10, label: "Very high", color: "var(--risk3)" },
+];
+
+function level(pts) { return LEVELS.find((l) => pts <= l.max); }
+
+function nutritionHTML(s) {
+  const { nu, details: d, kind } = s.nutrition;
+  if (!d) return "";
+  const per = kind === "beverage" ? "per 100 ml" : "per 100 g";
+  const neg = (k, val, pts) => {
+    const l = level(pts);
+    return { k, val, label: l.label, color: l.color, pct: Math.max(6, pts * 10) };
+  };
+  const pos = (k, raw, val, pts) => raw == null
+    ? { k, val: "—", label: "Not listed", color: "var(--muted)", pct: 0 }
+    : { k, val, label: pts >= 5 ? "Excellent" : pts >= 3 ? "Good" : "Low", color: pts >= 3 ? "var(--risk0)" : "var(--muted)", pct: Math.max(6, pts * 20) };
+  const tiles = [
+    neg("Calories", fmt(nu.kcal, "kcal", 0), d.energy),
+    neg("Sugar", fmt(nu.sugars, "g"), d.sugars),
+    neg("Saturated fat", fmt(nu.satFat, "g"), d.satFat),
+    neg("Salt", fmt(nu.sodiumMg * 2.5 / 1000, "g", 2), d.sodium),
+    pos("Protein", nu.protein, fmt(nu.protein, "g"), d.protein),
+    pos("Fiber", nu.fiber, fmt(nu.fiber, "g"), d.fiber),
+  ];
+  const extras = [];
+  if (d.fv > 0) extras.push(`🥕 ${fmt(nu.fv, "%", 0)} fruit, veg & nuts`);
+  if (s.organic) extras.push("🌿 Organic");
+  return `<section class="card">
+    <h2>Nutrition <span class="muted small">${per}</span></h2>
+    <div class="ntiles">${tiles.map((t) => `<div class="ntile">
+      <div class="k">${esc(t.k)}</div><div class="v">${esc(t.val)}</div>
+      <div class="bar"><i style="width:${t.pct}%;background:${t.color}"></i></div>
+      <div class="lv" style="color:${t.color}">${esc(t.label)}</div></div>`).join("")}</div>
+    ${extras.length ? `<div class="chipset" style="margin-top:12px">${extras.map((x) => `<span class="chip good">${esc(x)}</span>`).join("")}</div>` : ""}
+  </section>`;
+}
+
+function additivesHTML(s) {
+  if (!s.additives.length) {
+    return `<section class="card"><h2>Additives</h2><p class="muted">No additives listed. 🎉</p></section>`;
+  }
+  const colors = ["var(--risk0)", "var(--risk1)", "var(--risk2)", "var(--risk3)"];
+  return `<section class="card"><h2>Additives <span class="muted small">${s.additives.length}</span></h2>
+    <ul class="alist">${s.additives.map((a) => {
+      const c = a.risk == null ? "var(--muted)" : colors[a.risk];
+      return `<li><span class="dot" style="background:${c}"></span>
+        <div class="txt"><b>${esc(a.code)}</b>${a.name !== a.code ? ` · ${esc(a.name)}` : ""}
+          ${a.note ? `<div class="note">${esc(a.note)}</div>` : ""}</div>
+        <span class="risk" style="color:${c};background:color-mix(in srgb, ${c} 14%, var(--surface))">${a.risk == null ? "Not rated" : RISK_LABELS[a.risk]}</span></li>`;
+    }).join("")}</ul></section>`;
+}
+
+async function loadAlternatives(p, s, token) {
+  const altBody = $("#altBody");
+  const country = readLS(LS_COUNTRY, "");
+  $("#countrySel").onchange = (e) => {
+    writeLS(LS_COUNTRY, e.target.value);
+    loadAlternatives(p, s, token);
+  };
+  const cats = p.categories_hierarchy?.length ? p.categories_hierarchy : (p.categories_tags || []);
+  if (!cats.length) {
+    altBody.innerHTML = `<p class="muted small">This product has no category, so there's nothing to compare it with.</p>`;
+    return;
+  }
+  altBody.innerHTML = Array.from({ length: 3 }, () =>
+    `<div class="pcard"><div class="pimg skel"></div><div class="skel" style="height:12px;margin-top:10px"></div></div>`).join("");
+
+  // Try the most specific category first, then one level up if it's too narrow.
+  const tries = cats.slice(-2).reverse();
+  const found = new Map();
+  try {
+    for (const tag of tries) {
+      const products = await searchCategory(tag, country);
+      if (token !== renderToken || country !== readLS(LS_COUNTRY, "")) return;
+      for (const alt of products) {
+        if (!alt.code || alt.code === p.code || found.has(alt.code)) continue;
+        const as = scoreProduct(alt);
+        if (as && as.total > s.total && as.total >= 50) found.set(alt.code, { ...alt, score: as.total });
+      }
+      if (found.size >= 3) break;
+    }
+  } catch (e) {
+    if (token !== renderToken) return;
+    altBody.innerHTML = `<p class="muted small">Couldn't load alternatives: ${esc(e.message)}.</p>`;
+    return;
+  }
+  const best = [...found.values()].sort((a, b) => b.score - a.score).slice(0, 8);
+  altBody.innerHTML = best.length
+    ? best.map(pcardHTML).join("")
+    : `<p class="muted small">${s.total >= 75 ? "This is already one of the best in its category. 🏆" : "No better-scoring products found in this category."}</p>`;
+}
+
+/* ============ Onboarding ============ */
+
+const ob = { step: 0, name: "", goals: [], avoid: [], diet: "" };
+const OB_STEPS = 5;
+
+function showWelcome() {
+  showView("welcome");
+  renderOb();
+}
+
+function obFoot(nextLabel, nextDisabled = false) {
+  return `<div class="ob-foot">
+    <button class="btn secondary big" data-ob="back" style="flex:0 0 auto;width:auto;padding:16px 20px" aria-label="Back">←</button>
+    <button class="btn grad big" data-ob="next"${nextDisabled ? " disabled" : ""}>${nextLabel}</button></div>`;
+}
+
+function renderOb() {
+  const steps = [
+    () => `<div class="ob-hero"><div class="blob">🥕</div></div>
+      <h1 class="ob-title center">Know what's really in your food</h1>
+      <ul class="ob-feats">
+        <li><span>📷</span><div><b>Scan any barcode</b><p>Millions of products from Open Food Facts.</p></div></li>
+        <li><span>💯</span><div><b>One clear health score</b><p>Nutrition, additives and organic, in a single number.</p></div></li>
+        <li><span>✨</span><div><b>Pointers made for you</b><p>Based on your goals, and your blood work if you want.</p></div></li>
+      </ul>
+      <div class="ob-body"></div>
+      <button class="btn grad big" data-ob="next">Create my profile</button>
+      <p class="muted small center" style="margin-top:10px">Takes a minute. Your profile stays on this phone.</p>`,
+    () => `<p class="eyebrow">Step 1 of 4</p>
+      <h1 class="ob-title">What should we call you?</h1>
+      <p class="ob-sub">Just a first name is fine.</p>
+      <div class="ob-body"><input class="big-input" id="obName" maxlength="40" placeholder="Your name"
+        autocomplete="given-name" enterkeyhint="next" value="${esc(ob.name)}"></div>
+      ${obFoot("Continue", !ob.name.trim())}`,
+    () => `<p class="eyebrow">Step 2 of 4</p>
+      <h1 class="ob-title">What are you working on?</h1>
+      <p class="ob-sub">Pick as many as you like. You can change these any time.</p>
+      <div class="ob-body">${goalTiles(ob.goals)}</div>
+      ${obFoot(ob.goals.length ? "Continue" : "Skip for now")}`,
+    () => `<p class="eyebrow">Step 3 of 4</p>
+      <h1 class="ob-title">Anything you avoid?</h1>
+      <p class="ob-sub">We'll flag products that list these ingredients.</p>
+      <div class="ob-body">${avoidChips(ob.avoid)}
+        <h3 style="margin:22px 0 10px">Diet</h3>${dietSeg(ob.diet)}</div>
+      ${obFoot(ob.avoid.length || ob.diet ? "Continue" : "Skip for now")}`,
+    () => `<div class="ob-hero"><div class="blob alt">🩸</div></div>
+      <p class="eyebrow">Step 4 of 4 · Optional</p>
+      <h1 class="ob-title">Personalize with your blood work?</h1>
+      <p class="ob-sub">Upload a recent blood test and we'll point out what matters for you, like saturated fat if your LDL cholesterol is high.</p>
+      <ul class="ob-mini">
+        <li>🔒 Read on your phone and never uploaded</li>
+        <li>🗑️ Delete it any time</li>
+        <li>⏭️ Completely optional. You can add it later from Profile</li>
+      </ul>
+      <div class="ob-body"></div>
+      <button class="btn grad big" data-ob="blood">Add my blood work</button>
+      <button class="btn ghost big" data-ob="skip" style="margin-top:6px">Not now</button>`,
+  ];
+  const bar = ob.step ? `<div class="ob-progress">${Array.from({ length: OB_STEPS - 1 }, (_, i) =>
+    `<i class="${i < ob.step ? "on" : ""}"></i>`).join("")}</div>` : "";
+  $("#welcomeBody").innerHTML = `<div class="ob">${bar}<div class="ob-step">${steps[ob.step]()}</div></div>`;
+  const name = $("#obName");
+  if (name) {
+    name.focus();
+    name.oninput = () => {
+      ob.name = name.value;
+      $("[data-ob='next']").disabled = !ob.name.trim();
+    };
+    name.onkeydown = (e) => { if (e.key === "Enter" && ob.name.trim()) { ob.step++; renderOb(); } };
+  }
+}
+
+function finishOnboarding(addBlood) {
+  saveProfile({
+    name: ob.name.trim(),
+    goals: ob.goals,
+    avoid: ob.avoid,
+    diet: ob.diet,
+    createdAt: new Date().toISOString(),
+  });
+  const first = ob.name.trim().split(/\s+/)[0];
+  Object.assign(ob, { step: 0, name: "", goals: [], avoid: [], diet: "" });
+  const next = addBlood ? "health" : pendingHash;
+  pendingHash = "";
+  location.hash = `#/${next}`;
+  toast(`Welcome, ${first}! 🎉`);
+}
+
+$("#welcomeBody").addEventListener("click", (e) => {
+  const t = e.target.closest("[data-ob],[data-goal],[data-avoid],[data-diet]");
+  if (!t) return;
+  if (t.dataset.goal) ob.goals = toggleIn(ob.goals, t.dataset.goal);
+  else if (t.dataset.avoid) ob.avoid = toggleIn(ob.avoid, t.dataset.avoid);
+  else if (t.dataset.diet != null && !t.dataset.ob) ob.diet = t.dataset.diet;
+  else if (t.dataset.ob === "next") ob.step = Math.min(OB_STEPS - 1, ob.step + 1);
+  else if (t.dataset.ob === "back") ob.step = Math.max(0, ob.step - 1);
+  else if (t.dataset.ob === "blood") return finishOnboarding(true);
+  else if (t.dataset.ob === "skip") return finishOnboarding(false);
+  renderOb();
+});
+
+/* ============ Profile screen ============ */
+
+function showProfile() {
+  showView("profile");
+  const pr = getProfile();
+  const h = getHealth();
+  const entries = h.consent ? healthEntries(h) : [];
+  const flagged = entries.filter((e) => e.st.status !== "ok");
+  const since = pr.createdAt ? new Date(pr.createdAt).toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "";
+
+  $("#profileBody").innerHTML = `
+  <section class="card profile-head">
+    <div class="avatar xl" id="pfAvatar">${esc(initial(pr.name))}</div>
+    <input class="name-input" id="pfName" value="${esc(pr.name)}" maxlength="40" aria-label="Your name">
+    <p class="muted small">${since ? `Member since ${esc(since)} · ` : ""}Saved on this phone</p>
+  </section>
+
+  <section class="card"><h2>Your goals</h2>
+    <p class="muted small" style="margin:-4px 0 12px">Pointers on every product follow these.</p>
+    <div id="pfGoals">${goalTiles(pr.goals)}</div></section>
+
+  <section class="card"><h2>Foods you avoid</h2>
+    <div id="pfAvoid">${avoidChips(pr.avoid)}</div>
+    <h3>Diet</h3><div id="pfDiet">${dietSeg(pr.diet)}</div></section>
+
+  <a class="card cta-card blood" href="#/health"><span class="em">🩸</span>
+    <div class="txt">${entries.length
+      ? `<b>Blood work</b><span class="muted small">${entries.length} result${entries.length > 1 ? "s" : ""}${h.reportDate ? ` from ${esc(h.reportDate)}` : ""}.
+          ${flagged.length ? `Watching ${esc(listWords(flagged.map((e) => e.mk.short)))}.` : "All in the usual range."}</span>`
+      : `<b>Add blood work <span class="muted small">(optional)</span></b><span class="muted small">Upload a report or type in a few results.</span>`}</div>
+    <span class="go">›</span></a>
+
+  <section class="card stack"><h2>Your data</h2>
+    <p class="muted small">Everything is stored in this browser on this phone only. Clearing your browser data removes it.</p>
+    <button class="btn secondary" id="pfClearHistory">Clear scan history</button>
+    <button class="btn danger" id="pfDelete">Delete profile and all data</button>
+  </section>`;
+
+  const update = (patch) => {
+    saveProfile({ ...getProfile(), ...patch });
+    toast("Saved ✓");
+  };
+  const name = $("#pfName");
+  name.oninput = () => { $("#pfAvatar").textContent = initial(name.value); };
+  name.onchange = () => {
+    if (!name.value.trim()) { name.value = getProfile().name; return; }
+    update({ name: name.value.trim() });
+    setTopbar("Profile", false);
+  };
+  $("#profileBody").onclick = (e) => {
+    const t = e.target.closest("[data-goal],[data-avoid],[data-diet]");
+    if (!t) return;
+    const cur = getProfile();
+    if (t.dataset.goal) { update({ goals: toggleIn(cur.goals, t.dataset.goal) }); $("#pfGoals").innerHTML = goalTiles(getProfile().goals); }
+    else if (t.dataset.avoid) { update({ avoid: toggleIn(cur.avoid, t.dataset.avoid) }); $("#pfAvoid").innerHTML = avoidChips(getProfile().avoid); }
+    else { update({ diet: t.dataset.diet }); $("#pfDiet").innerHTML = dietSeg(getProfile().diet); }
+  };
+  $("#pfClearHistory").onclick = () => {
+    if (!confirm("Clear your scan history?")) return;
+    writeLS(LS_HISTORY, []);
+    toast("Scan history cleared");
+  };
+  $("#pfDelete").onclick = () => {
+    if (!confirm("Delete your profile, blood work and scan history from this phone? This can't be undone.")) return;
+    for (const k of [LS_PROFILE, LS_HEALTH, LS_HISTORY, LS_COUNTRY]) {
+      try { localStorage.removeItem(k); } catch { /* storage unavailable */ }
+    }
+    location.hash = "#/welcome";
+  };
+}
+
+/* ============ Wire up ============ */
+
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-scan]")) openScanner();
+});
+$("#scanClose").onclick = closeScanner;
+$("#backBtn").onclick = () => { if (history.length > 1) history.back(); else location.hash = "#/"; };
+$("#scanManual").onsubmit = (e) => {
+  e.preventDefault();
+  const code = $("#scanCode").value.replace(/\D/g, "");
+  if (!code) return;
+  $("#scanCode").value = "";
+  closeScanner();
+  location.hash = `#/p/${code}`;
+};
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#scanner").hidden) closeScanner(); });
+
+window.addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>
