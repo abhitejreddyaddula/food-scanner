@@ -7,6 +7,8 @@
 <title>Food Scanner</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://world.openfoodfacts.org" crossorigin>
+<link rel="preconnect" href="https://images.openfoodfacts.org">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -533,8 +535,10 @@ const FIELDS = [
   "labels_tags", "categories_tags", "categories_hierarchy", "nutriscore_grade",
   "allergens_tags", "traces_tags", "ingredients_analysis_tags", "ingredients_n",
 ].join(",");
-const ZXING_URL = "https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js";
-const ZXING_SRI = "sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB";
+// ZXing-C++ compiled to WebAssembly, served from this site (barcode-detector 3.2.3 / zxing-wasm 3.1.6).
+const BD_URL = "vendor/barcode-detector-3.2.3.js";
+const BD_SRI = "sha384-ZQvvHKgw7Ktqkui5vapXokyfDpQcnXLZhR9hfFMh8rUQztTRNywKQdQ994308nhY";
+const BD_WASM = "vendor/zxing_reader-3.1.6.wasm";
 const LS_HISTORY = "fs_history_v1";
 const LS_COUNTRY = "fs_country_v1";
 const HISTORY_MAX = 50;
@@ -861,9 +865,14 @@ async function getJSON(url) {
   return r.json();
 }
 
+const productCache = new Map();
+
 async function fetchProduct(code) {
+  if (productCache.has(code)) return productCache.get(code);
   const j = await getJSON(`${OFF}/api/v2/product/${encodeURIComponent(code)}.json?fields=${FIELDS}`);
-  return j && j.status === 1 && j.product ? { ...j.product, code: j.product.code || code } : null;
+  const p = j && j.status === 1 && j.product ? { ...j.product, code: j.product.code || code } : null;
+  if (p) productCache.set(code, p);
+  return p;
 }
 
 async function searchByName(q) {
@@ -927,62 +936,107 @@ function loadScript(src, integrity, globalName) {
   });
 }
 
+const SCAN_FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e"];
+let detectorPromise = null;
+
+// Chrome on Android has a built-in barcode reader. Safari and Firefox don't, so they get
+// ZXing-C++ compiled to WebAssembly, which is several times faster than the JavaScript port.
+function getDetector() {
+  if (!detectorPromise) {
+    detectorPromise = (async () => {
+      if ("BarcodeDetector" in window) {
+        try {
+          const supported = await BarcodeDetector.getSupportedFormats();
+          const formats = SCAN_FORMATS.filter((f) => supported.includes(f));
+          if (formats.length) return new BarcodeDetector({ formats });
+        } catch { /* fall back to WebAssembly */ }
+      }
+      await loadScript(BD_URL, BD_SRI, "BarcodeDetectionAPI");
+      const api = window.BarcodeDetectionAPI;
+      const wasm = new URL(BD_WASM, location.href).href;
+      await api.prepareZXingModule({
+        overrides: { locateFile: (path, prefix) => (path.endsWith(".wasm") ? wasm : prefix + path) },
+        fireImmediately: true,
+      });
+      return new api.BarcodeDetector({ formats: SCAN_FORMATS });
+    })();
+    detectorPromise.catch(() => { detectorPromise = null; });
+  }
+  return detectorPromise;
+}
+
+async function startCamera() {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+  });
+  // Ask for continuous autofocus where the browser exposes it, so close-up barcodes come into focus.
+  const [track] = stream.getVideoTracks();
+  const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+  if (caps.focusMode && caps.focusMode.includes("continuous")) {
+    track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
+  }
+  return stream;
+}
+
+const scanCanvas = document.createElement("canvas");
+const scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
+
+// The middle of the frame, where the guide box is, scaled down. Decoding less is faster.
+function centerCrop(video) {
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  if (!vw || !vh) return null;
+  const w = Math.round(vw * 0.8);
+  const h = Math.round(vh * 0.5);
+  const scale = Math.min(1, 960 / w);
+  scanCanvas.width = Math.round(w * scale);
+  scanCanvas.height = Math.round(h * scale);
+  scanCtx.drawImage(video, (vw - w) / 2, (vh - h) / 2, w, h, 0, 0, scanCanvas.width, scanCanvas.height);
+  return scanCanvas;
+}
+
 async function openScanner() {
   const id = ++scanId;
+  const video = $("#scanVideo");
   $("#scanner").hidden = false;
   setScanMsg("Starting camera…");
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("camera not supported in this browser");
-    if ("BarcodeDetector" in window) {
-      const supported = await BarcodeDetector.getSupportedFormats();
-      const formats = ["ean_13", "ean_8", "upc_a", "upc_e"].filter((f) => supported.includes(f));
-      if (formats.length) return await scanNative(id, formats);
+    const detectorReady = getDetector();
+    detectorReady.catch(() => {});
+    const stream = await startCamera();
+    const stop = () => { stream.getTracks().forEach((t) => t.stop()); video.srcObject = null; };
+    if (id !== scanId) return stop();
+    let active = true;
+    scanStop = () => { active = false; stop(); };
+    video.srcObject = stream;
+    await video.play();
+    let detector;
+    try {
+      detector = await detectorReady;
+    } catch {
+      if (id === scanId) { closeScanner(); $("#scanner").hidden = false; setScanMsg("Couldn't load the barcode reader. Type the barcode instead."); }
+      return;
     }
-    await scanZxing(id);
+    if (!active) return;
+    setScanMsg("Point the camera at a barcode");
+    let frame = 0;
+    const tick = async () => {
+      if (!active) return;
+      try {
+        // Mostly scan the middle; every fourth frame, scan the whole picture in case the code is off-center.
+        const source = frame++ % 4 === 3 ? video : (centerCrop(video) || video);
+        const codes = await detector.detect(source);
+        const hit = codes.find((c) => /^\d{8,14}$/.test(c.rawValue));
+        if (active && hit) return onDetected(hit.rawValue);
+      } catch { /* frame not ready yet */ }
+      setTimeout(tick, 40);
+    };
+    tick();
   } catch (e) {
     if (id === scanId) setScanMsg(cameraError(e));
   }
-}
-
-async function scanNative(id, formats) {
-  const video = $("#scanVideo");
-  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
-  const stop = () => { stream.getTracks().forEach((t) => t.stop()); video.srcObject = null; };
-  if (id !== scanId) return stop();
-  let active = true;
-  scanStop = () => { active = false; stop(); };
-  video.srcObject = stream;
-  await video.play();
-  setScanMsg("Point the camera at a barcode");
-  const detector = new BarcodeDetector({ formats });
-  const tick = async () => {
-    if (!active) return;
-    try {
-      const codes = await detector.detect(video);
-      if (active && codes.length) return onDetected(codes[0].rawValue);
-    } catch { /* frame not ready yet */ }
-    setTimeout(tick, 150);
-  };
-  tick();
-}
-
-async function scanZxing(id) {
-  setScanMsg("Loading barcode reader…");
-  await loadScript(ZXING_URL, ZXING_SRI, "ZXing");
-  if (id !== scanId) return;
-  const Z = window.ZXing;
-  const hints = new Map();
-  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
-  const reader = new Z.BrowserMultiFormatReader(hints);
-  scanStop = () => reader.reset();
-  setScanMsg("Starting camera…");
-  await reader.decodeFromConstraints(
-    { video: { facingMode: { ideal: "environment" } }, audio: false },
-    $("#scanVideo"),
-    (result) => { if (result && id === scanId) onDetected(result.getText()); },
-  );
-  if (id !== scanId) return reader.reset();
-  setScanMsg("Point the camera at a barcode");
 }
 
 function closeScanner() {
@@ -2237,6 +2291,8 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#sca
 
 window.addEventListener("hashchange", route);
 route();
+// Warm up the barcode reader so the first scan starts quickly.
+(window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => { getDetector().catch(() => {}); });
 </script>
 </body>
 </html>
