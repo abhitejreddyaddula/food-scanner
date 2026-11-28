@@ -1,4 +1,4 @@
-# Food Scanner
+# LANAR
 
 Scan a packaged food's barcode to get a 0–100 health score, plus "For you" pointers based on your goals, foods you avoid, and (optionally) your blood test results.
 
